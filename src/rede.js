@@ -181,6 +181,7 @@ class MesaOnline {
     const sentado = v.lugares.some(x => x && x.uid === this.uid);
     if (v.maoN !== undefined && sentado && (!m || m.seq !== v.seq)) return;
     this.v = v; this.mao = v.maoN !== undefined && m ? m.mao : []; this.aoMudar(this);
+    if (this.host === this.uid && !this.h) this.vigiar();
   }
   get chefe() { return this.host === this.uid; }
   // ----- conduzir -----
@@ -215,17 +216,18 @@ class MesaOnline {
   }
   vigiar() {                                         // quem conduzia caiu? o próximo assume
     clearTimeout(this.tv); if (this.h || !this.host || !this.v || this.saiu || document.hidden) return;
-    const j = this.jog[this.host]; if (j && j.on) return;
+    const volta = this.host === this.uid;              // recarreguei a página e ainda sou eu quem conduz
+    const j = this.jog[this.host]; if (j && j.on && !volta) return;
     const fila = this.v.lugares.filter(x => x && x.uid && this.jog[x.uid] && this.jog[x.uid].on).map(x => x.uid), pos = fila.indexOf(this.uid);
     if (pos < 0) return;
-    const base = !j ? 300 : this.v.fase === 'lobby' ? 40000 : 3500;
+    const base = volta ? 50 : !j ? 300 : this.v.fase === 'lobby' ? 40000 : 3500;
     this.tv = setTimeout(async () => {
       try {
         await Fire.D.set(this.r('meta/host'), this.uid);
         const s = JSON.parse((await Fire.D.get(this.r('segredo'))).val());
-        if (this.host === this.uid && !this.h) { this.assumir(s); this.aviso('Você assumiu a condução da mesa.'); this.aoMudar(this); }
+        if (this.host === this.uid && !this.h) { this.assumir(s); if (!volta) this.aviso('Você assumiu a condução da mesa.'); this.aoMudar(this); }
       } catch (e) { console.warn('assumir', e.message); }
-    }, base + pos * 2500);
+    }, volta ? base : base + pos * 2500);
   }
   async visivel(sim) {                               // celular congela aba escondida: passa a vez de conduzir
     if (this.saiu) return;

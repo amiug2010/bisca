@@ -1,9 +1,14 @@
+// cores de fundo: [nome, matiz, força, luz, é clara?]
+const FUNDOS = {
+  azul: ['Azul', 258, .11, .31], verde: ['Verde', 155, .08, .33], mar: ['Mar', 205, .07, .34], roxo: ['Roxo', 300, .11, .31], vinho: ['Vinho', 15, .1, .3],
+  cafe: ['Café', 55, .05, .3], preto: ['Preto', 270, .006, .19], ceu: ['Céu', 235, .06, .93, 1], rosa: ['Rosa', 5, .07, .94, 1], areia: ['Areia', 85, .05, .94, 1], branco: ['Branco', 260, .006, .97, 1],
+};
 // ===== PREFERÊNCIAS (guardadas neste aparelho) =====
 const Loja = {
   d: (() => { try { return JSON.parse(localStorage.bisca || '{}'); } catch { return {}; } })(),
   guardar(k, v) { this.d[k] = v; try { localStorage.bisca = JSON.stringify(this.d); } catch {} },
   get op() { return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] ? this.d.estilo : 'classico'; },
-  get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get modo() { return this.d.modo || (matchMedia('(prefers-color-scheme:light)').matches ? 'claro' : 'escuro'); },
+  get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get fundo() { return FUNDOS[this.d.fundo] ? this.d.fundo : 'azul'; },
   idLocal() { if (!this.d.id) this.guardar('id', 'j' + Math.random().toString(36).slice(2, 12)); return this.d.id; },
 };
 // ===== TELA =====
@@ -14,8 +19,8 @@ const carta = (c, est = Loja.estilo) => `<div class="c" style="--cb:${Baralhos.E
 
 function aviso(t) { const d = document.createElement('div'); d.textContent = t; $('avisos').append(d); while ($('avisos').children.length > 2) $('avisos').firstChild.remove(); setTimeout(() => d.remove(), 3200); }
 function aparencia() {
-  document.documentElement.dataset.modo = Loja.modo; $('brilho').style.opacity = (100 - Loja.brilho) / 100 * .85; Som.volume(Loja.volume);
-  document.querySelector('meta[name=theme-color]').content = Loja.modo === 'claro' ? '#ffe9ef' : '#0f2f63';
+  const [, h, c, l, clara] = FUNDOS[Loja.fundo], r = document.documentElement; r.dataset.modo = clara ? 'claro' : 'escuro'; r.style.setProperty('--h', h); r.style.setProperty('--c', c); r.style.setProperty('--l', l); $('brilho').style.opacity = (100 - Loja.brilho) / 100 * .85; Som.volume(Loja.volume);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
 }
 
 // ----- pedaços reaproveitados -----
@@ -23,7 +28,7 @@ const htmlEstilos = () => `<div class="estilos" role="group" aria-label="Estilo 
 const htmlAjustes = () => `<h3>Estilo das cartas</h3>${htmlEstilos()}
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
   <div class="desl"><label for="aVolume">Volume</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
-  <h3>Modo</h3><div class="seg">${['escuro', 'claro'].map(m => `<button data-a="modo" data-k="${m}" aria-pressed="${m === Loja.modo}">${m === 'escuro' ? 'Escuro' : 'Claro'}</button>`).join('')}</div>`;
+  <h3>Cor de fundo</h3><div class="cores" role="group" aria-label="Cor de fundo">${Object.entries(FUNDOS).map(([k, [n, h, c, l, clara]]) => `<button data-a="fundo" data-k="${k}" aria-pressed="${k === Loja.fundo}"><i style="--h:${h};--c:${c};--l:${l};--s:${clara ? -1 : 1}"></i>${n}</button>`).join('')}</div>`;
 const LISTAFX = [['cortar', 'Cortar'], ['cortarAlto', 'Cortar com 7 ou ás'], ['encarte', 'Encartar com 7 ou ás'], ['rele', 'Relé'], ['releFundo', 'Relé de fundo'], ['releCopas', 'Relé de copas'], ['gato', 'Cara de gato'], ['releFundoCopas', 'Relé de fundo de copas'], ['releFundoCopasGato', 'Relé de fundo de copas e cara de gato']];
 const JANELAS = {
   ajustes: () => `${topo('Ajustes')}${htmlAjustes()}<h3>Ver os efeitos, do mais fraco ao mais forte</h3><div class="efs">${LISTAFX.map(([k, n]) => `<button data-a="verfx" data-k="${k}">${n}</button>`).join('')}</div>`,
@@ -244,7 +249,7 @@ const ACOES = {
   sair(b) { if (confSair) { confSair = 0; return sairDaMesa(); } confSair = 1; b.textContent = 'Toque de novo para sair'; setTimeout(() => { confSair = 0; if (b.isConnected) b.textContent = 'Sair da mesa'; }, 3000); },
   sairja: sairDaMesa, convidar, comecar: () => mesa.enviar({ t: 'comecar' }), lobby: () => mesa.enviar({ t: 'lobby' }), seguir: () => mesa.enviar({ t: 'seguir' }), lugar: b => mesa.enviar({ t: 'lugar', n: +b.dataset.n }), copas: () => mesa.enviar({ t: 'copas' }), troca: () => mesa.enviar({ t: 'troca' }),
   estilo(b) { Loja.guardar('estilo', b.dataset.k); document.querySelectorAll('.est').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === b.dataset.k)); Som.toca('carta'); if (!mesa) $('capa').innerHTML = ['Kp', '7c', 'Ac', 'Qe'].map(c => carta(c)).join('') + '<h1>Bisca</h1>'; else if (mesa.v.fase !== 'lobby') desenharJogo(); },
-  modo(b) { Loja.guardar('modo', b.dataset.k); document.querySelectorAll('[data-a=modo]').forEach(x => x.setAttribute('aria-pressed', x === b)); aparencia(); },
+  fundo(b) { Loja.guardar('fundo', b.dataset.k); document.querySelectorAll('[data-a=fundo]').forEach(x => x.setAttribute('aria-pressed', x === b)); aparencia(); },
   verfx(b) { if (Efeitos.ocupado()) return; Efeitos.toca(b.dataset.k, { quem: 'Zeca', np: 'p', carta: '7', sub: 'Zeca: exemplo' }); },
   jogar(e) {
     const v = mesa.v; if (enviada) return; if (v.fase !== 'jogo' || v.vez !== meuLugar()) return;

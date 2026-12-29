@@ -94,7 +94,7 @@ class Anfitriao {
       const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
       this.jogarLogo(1300);
-    } else if (k === 'c8' && dele) { const c = Motor.robo(S, p); this.ordem = { ch: S.chPrazo, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 650); this.jogarLogo(2200); }
+    } else if (k === 'c8' && dele) { const c = Motor.joga(S, p); this.ordem = { ch: S.chPrazo, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 650); this.jogarLogo(2200); }
     else if (k === 'q8' && S.vez === l) this.diz(p, MANDA[Motor.conselho(S, p)], 700);
     else if (f.q) this.diz(p, this.responder(p, f), 700);
   }
@@ -116,7 +116,7 @@ class Anfitriao {
   }
   jogarRobo(l) {
     const S = this.S, o = this.ordem && this.ordem.ch === S.chPrazo ? this.ordem.cartas.filter(c => !Motor.trava(S, l, c) && S.maos[l].includes(c)) : null; this.ordem = null;
-    Motor.jogar(S, l, Motor.robo(S, l, 90, 260, o));
+    Motor.jogar(S, l, Motor.joga(S, l, o));
   }
   cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
   comecar() {

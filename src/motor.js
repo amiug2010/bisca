@@ -33,7 +33,7 @@ const Motor = (() => {
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
       monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, inverteu: false, bateu: false,
-      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], avisos: [],
+      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], quem: '', avisos: [],
     });
     efeitos(S, []);
   }
@@ -111,7 +111,7 @@ const Motor = (() => {
     if (S.fase !== 'jogo' || S.vez !== l || !S.maos[l].includes(c) || trava(S, l, c)) return false;
     const antes = vencendo(S), copas = S.trunfo === 'c', fx = [];
     S.maos[l].splice(S.maos[l].indexOf(c), 1);
-    S.mesa.push({ l, c }); S.saiu.push(c);
+    S.mesa.push({ l, c }); S.saiu.push(c); S.quem += l;
     const tr = ehTrunfo(S, c);
     if (tr && val(c) === '7') S.seteSaiu = true;
     if (antes && ganha(S, c, antes.c)) {
@@ -237,7 +237,7 @@ const Motor = (() => {
   }
   // quanto rende, para a dupla de l, jogar a carta c neste mundo imaginado
   function rende(W, l, c) {
-    const T = { ...W, maos: W.maos.map(m => m.slice()), monte: W.monte.slice(), mesa: W.mesa.slice(), placar: W.placar.slice(), pontos: W.pontos.slice(), vazas: W.vazas.slice(), extras: [], saiu: [], fx: { id: 0, l: [] } }, meu = dupla(l);
+    const T = { ...W, maos: W.maos.map(m => m.slice()), monte: W.monte.slice(), mesa: W.mesa.slice(), placar: W.placar.slice(), pontos: W.pontos.slice(), vazas: W.vazas.slice(), extras: [], saiu: [], quem: '', fx: { id: 0, l: [] } }, meu = dupla(l);
     jogar(T, l, c);
     while (T.fase === 'jogo' || T.fase === 'fimVaza') T.fase === 'jogo' ? jogar(T, T.vez, instinto(T, T.vez, PESOS, 1.5)) : recolher(T);
     return T.placar[meu] - T.placar[1 - meu] + (T.fase === 'fimPartida' ? (T.campeao === meu ? 1.5 : -1.5) : 0) + (T.pontos[meu] - T.pontos[1 - meu]) / 150;
@@ -263,6 +263,7 @@ const Motor = (() => {
     return t === 'bisca' ? f.filter(c => pts(c) && pts(c) === Math.max(...v)) : f.filter(c => pts(c) === Math.min(...v) && pts(c) < 10);
   }
   // o que l, que está na vez, deve jogar, pelo que o parceiro p enxerga (sem ver a mão de l)
+  const joga = (S, l, so) => temRede(S) ? robo2(S, l, 90, 260, so) : robo(S, l, 90, 260, so);   // o robô do jogo
   function conselho(S, p, ms = 90) {
     const l = S.vez, s = { corte: 0, bisca: 0, lixo: 0 }, n = { corte: 0, bisca: 0, lixo: 0 };
     mundos(S, p, ms, 160, W => {
@@ -270,6 +271,45 @@ const Motor = (() => {
       ok.forEach((c, i) => { const t = ehTrunfo(S, c) ? 'corte' : pts(c) ? 'bisca' : 'lixo'; s[t] += r[i] - media; n[t]++; });
     });
     return Object.keys(s).filter(t => n[t]).sort((a, b) => s[b] / n[b] - s[a] / n[a])[0] || 'lixo';
+  }
+  // ----- rede neural (treino/treinar_rede.py): 448 entradas -> 256 -> 128 -> nota de cada uma das 40 cartas -----
+  let camadas = null;
+  function carregarRede(j) {
+    const bytes = s => typeof Buffer !== 'undefined' ? new Uint8Array(Buffer.from(s, 'base64')) : Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    camadas = j.map(o => { const e = new Float32Array(bytes(o.e).buffer), b = new Float32Array(bytes(o.b).buffer), q = new Int8Array(bytes(o.w).buffer), [ne, ns] = o.s, w = new Float32Array(ne * ns);
+      for (let i = 0; i < ns; i++) for (let k = 0; k < ne; k++) w[k * ns + i] = q[i * ne + k] * e[i];      // guardada por entrada: pula os zeros
+      return { w, b, ne, ns }; });
+  }
+  const temRede = S => !!camadas && S.op.asPreso;
+  // o que l enxerga da mesa, em números; o trunfo vira sempre o naipe 0
+  function entradas(S, l) {
+    const x = new Float32Array(448), m = { [S.trunfo]: 0 }; let k = 1; if (S.inverteu && S.vira) m[np(S.vira)] = k++; for (const n of NAIPES) if (!(n in m)) m[n] = k++;
+    const id = c => m[np(c)] * 10 + forca(c), rel = q => (q - l + 4) % 4, feitas = S.saiu.length - S.mesa.length, meu = dupla(l);
+    for (let i = 40; i < 80; i++) x[i] = 1;
+    for (const c of S.saiu) x[40 + id(c)] = 0;
+    for (const c of S.maos[l]) { x[id(c)] = 1; x[40 + id(c)] = 0; }
+    if (S.vira) { x[40 + id(S.vira)] = 0; x[80 + id(S.vira)] = 1; }
+    for (const j of S.mesa) x[80 + 40 * rel(j.l) + id(j.c)] = 1;
+    for (let i = 0; i < feitas; i++) x[240 + 40 * rel(+S.quem[i]) + id(S.saiu[i])] = 1;
+    for (const a of [S.trocou, ...(S.avisos || []).filter(a => a.pub || dupla(a.l) === meu)]) if (a && a.l !== l && !S.saiu.includes(a.c)) x[390 + 10 * rel(a.l) + forca(a.c)] = 1;
+    const g = [0, 0]; for (const e of S.extras) g[e.d] += e.n;
+    x[430 + S.rodada] = 1; x[440] = S.pontos[meu] / 120; x[441] = S.pontos[1 - meu] / 120; x[442] = +(S.trunfo === 'c'); x[443] = +S.seteSaiu; x[444] = Math.min(2, S.acumula || 0) / 2; x[445] = S.mesa.length / 3; x[446] = g[meu] / 4; x[447] = g[1 - meu] / 4;
+    return { x, id };
+  }
+  function notas(S, l, cartas) {
+    let { x: v, id } = entradas(S, l);
+    camadas.forEach(({ w, b, ne, ns }, n) => { const o = Float32Array.from(b); for (let i = 0; i < ne; i++) { const a = v[i]; if (a) for (let k = 0, p = i * ns; k < ns; k++) o[k] += a * w[p + k]; } if (n < camadas.length - 1) for (let k = 0; k < ns; k++) if (o[k] < 0) o[k] = 0; v = o; });
+    return cartas.map(c => v[id(c)]);
+  }
+  function neural(S, l, so) { const ok = so && so.length ? so : sensatas(S, l); if (ok.length < 2) return ok[0]; const n = notas(S, l, ok); return ok[n.indexOf(Math.max(...n))]; }
+  // imaginação + rede: a média do que rendeu nas mãos sorteadas, somada à nota da rede, que não se ilude vendo as cartas
+  let PESO_REDE = 2.5;
+  function robo2(S, l, ms = 90, maximo = 260, so) {
+    const ok = so && so.length ? so : sensatas(S, l); if (ok.length < 2) return ok[0];
+    const soma = ok.map(() => 0); let n = 0;
+    mundos(S, l, ms, maximo, W => { n++; ok.forEach((c, i) => { soma[i] += rende(W, l, c); }); });
+    const q = notas(S, l, ok); ok.forEach((c, i) => { soma[i] = soma[i] / n + q[i] * PESO_REDE; });
+    return ok[soma.indexOf(Math.max(...soma))];
   }
   const grupo = (S, c) => ehTrunfo(S, c) ? 'corte' : alto(c) ? 'bisca' : 'lixo';
   // a jogada de l salta aos olhos? então não há o que perguntar nem pedir
@@ -285,6 +325,6 @@ const Motor = (() => {
     const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
   }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

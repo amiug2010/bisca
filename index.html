@@ -1003,11 +1003,11 @@ function medidas() {
   const W = innerWidth, H = innerHeight, deitado = W > H * 1.15; document.body.classList.toggle('paisagem', deitado);
   const cw = Math.min(W * (deitado ? .13 : .255), H * (deitado ? .215 : .158), 138), ch = cw * 1.4, topoY = deitado ? 34 : 88, tw = cw * (deitado ? .9 : .86), th = tw * 1.4;
   const maoY = H - ch / 2 - (deitado ? 10 : 52), plY = deitado ? topoY : topoY + 16, cy = deitado ? (62 + maoY - ch / 2) / 2 + 12 : (plY + 44 + maoY - ch / 2) / 2 + 6;
-  const margem = deitado ? Math.max(cw * .62 + 100, W * .5 - Math.min(W * .4, 470)) : 48;
+  const margem = deitado ? Math.max(cw * .62 + 100, W * .5 - Math.min(W * .4, 470)) : Math.max(48, cw * .42 + 8);
   G = { W, H, deitado, cw, ch, tw, th, cx: W / 2, cy, maoY,
     lug: [[W / 2, maoY], [W - margem, cy], [W / 2, plY], [margem, cy]],
     placa: [deitado ? [W / 2 - cw * 2.35, H - 34] : [W / 2, H - 26], [W - margem - 4, cy], [W / 2, plY], [margem + 4, cy]],
-    vaza: [[0, th * .4, 3], [tw * .62, 2, -7], [0, -th * .4, -4], [-tw * .62, -2, 6]], monte: [deitado ? cw * .45 + 14 : 44, deitado ? 66 + ch * .31 : topoY + 40] };
+    vaza: [[0, th * .4, 3], [tw * .62, 2, -7], [0, -th * .4, -4], [-tw * .62, -2, 6]], monte: [deitado ? cw * .45 + 14 : Math.max(44, cw * .36 + 12), deitado ? 66 + ch * .31 : topoY + Math.max(40, ch * .3)] };
 }
 const vivos = new Map();
 function limparCartas() { vivos.forEach(e => e.remove()); vivos.clear(); }

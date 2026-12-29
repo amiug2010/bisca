@@ -32,15 +32,15 @@ S.maos[0]=['7p','Ap'];A.deepEqual(M.permitidas(S,0),['7p']);
 S.maos[0]=['7p'];S.rodada=9;A.deepEqual(M.permitidas(S,0),['7p']);
 S.rodada=2;S.maos[0]=['Ap','2c'];S.op.asPreso=false;A.equal(M.permitidas(S,0).length,2);
 // milhares de partidas só com robôs
-const cont={};let mãos=0,capotes=0;
+const cont={};let conf=0,mãos=0,capotes=0;
 for(let g=0;g<4000;g++){S=M.novaPartida({asPreso:g%2===0,trocaDois:g%3===0,copasVitoria:g%5===0});let n=0;
  while(S.fase!=='fimPartida'){A(n++<5000);
   if(S.fase==='corte'){mãos++;Math.random()<.2?M.baterCopas(S,S.cortador):M.cortarBaralho(S,S.cortador,1+Math.random()*39)}
   else if(S.fase==='virada')M.distribuir(S);
   else if(S.fase==='jogo'){A(M.permitidas(S,S.vez).length,'sem jogada');if(M.podeTrocar(S,S.vez))A(M.trocarDois(S,S.vez));
-   const todas=[...S.monte,...S.maos.flat(),...S.mesa.map(j=>j.c)];A.equal(new Set(todas).size,todas.length);
-   A(M.jogar(S,S.vez,M.robo(S,S.vez)))}
-  else if(S.fase==='fimVaza')M.recolher(S);
-  else if(S.fase==='fimMao'){A.equal(S.pontos[0]+S.pontos[1],120);if(S.resumo.capote)capotes++;M.novaMao(S)}
+   const todas=[...S.monte,...S.maos.flat(),...S.saiu];A.equal(todas.length,40,'faltou ou sobrou carta');A.equal(new Set(todas).size,40,'carta repetida');conf++;if(S.rodada<8&&!S.mesa.length)A(S.maos.every(m=>m.length===3));
+   A(M.jogar(S,S.vez,g%200?M.instinto(S,S.vez):M.robo(S,S.vez,5,12)))}
+  else if(S.fase==='fimVaza'){const topo=S.monte.slice(0,4),g0=M.vencendo(S).l;M.recolher(S);if(topo.length&&S.fase==='jogo')topo.forEach((c,i)=>A.equal(S.maos[(g0+i)%4].at(-1),c,'ordem da compra'));A(S.fase!=='jogo'||S.vez===g0)}
+  else if(S.fase==='fimMao'){A.equal(S.pontos[0]+S.pontos[1],120);if(S.resumo.capote)capotes++;const u=S.ultima.l;M.novaMao(S);A.equal(S.primeiro,u);M.cortarBaralho(S,S.cortador,20);const m0=[...S.monte];M.distribuir(S);A.equal(S.vez,u);for(let i=0;i<12;i++)A.equal(S.maos[(u+i)%4][i/4|0],m0[i],'ordem da entrega')}
   for(const f of S.fx.l)if(S.fx.id!==S._u)cont[f.k]=(cont[f.k]||0)+1;S._u=S.fx.id}}
-console.log('ok',{mãos,capotes},cont);
+console.log('ok',{conf,mãos,capotes},cont);

@@ -1,6 +1,8 @@
 // ===== ANFITRIÃO: conduz a partida (robôs, tempos, passagem de fase) =====
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
-const TEMPO_FX = { cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
+const VEZ = 15000;                                       // tempo para jogar, em milissegundos
+const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
+const TEMPO_FX = { cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
@@ -13,8 +15,20 @@ class Anfitriao {
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
   lugarDe(uid) { return this.S.lugares.findIndex(x => x && x.uid === uid); }
   parar() { clearTimeout(this.t); this.parado = true; }
-  pausar(p) { this.pausado = p; clearTimeout(this.t); if (!p) this.dirigir(); }
-  publicar() { this.mudou(this.S); this.dirigir(); }
+  pausar(p) {
+    if (!!p === !!this.pausado) return; this.pausado = p; clearTimeout(this.t);
+    if (p) { this.parouEm = Relogio.agora(); return; }
+    if (this.solo && this.S.fim) { this.S.fim += Relogio.agora() - this.parouEm; this.mudou(this.S); }   // no treino, a pausa para o relógio
+    this.dirigir();
+  }
+  publicar() { this.marcarPrazo(); this.mudou(this.S); this.dirigir(); }
+  deQuem() { const S = this.S; return S.fase === 'corte' ? S.cortador : S.fase === 'jogo' ? S.vez : null; }
+  // relógio de quem está na vez: só recomeça quando a vez muda, não quando alguém entra ou cai
+  marcarPrazo() {
+    const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
+    if (S.chPrazo === ch) return; S.chPrazo = ch;
+    S.fim = j && !j.robo ? Relogio.agora() + VEZ + (S.fase === 'jogo' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0) : null;
+  }
   sentar(uid, nome) {                                   // chegou alguém
     const L = this.S.lugares, i = this.lugarDe(uid);
     if (i >= 0) { if (L[i].nome === nome) return true; L[i].nome = nome; this.S.seq++; this.publicar(); return true; }
@@ -58,6 +72,7 @@ class Anfitriao {
     if (dele && !this.pausado) { clearTimeout(this.t); this.t = setTimeout(() => { this.jogarRobo(p); this.publicar(); }, 2000); }
   }
   jogarRobo(l) { const S = this.S, c = this.plano && this.plano.seq === S.seq ? this.plano.c : Motor.robo(S, l); this.plano = null; Motor.jogar(S, l, c); }
+  cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
   comecar() {
     const L = this.S.lugares, fx = this.S.fx ? this.S.fx.id : 0, seq = this.S.seq;
     for (let i = 0; i < 4; i++) if (!L[i]) L[i] = { robo: true, nome: this.nomeRobo() };
@@ -68,12 +83,14 @@ class Anfitriao {
     clearTimeout(this.t); if (this.parado || this.pausado) return;
     const S = this.S; let ms = null, faz = null, extra = 0;
     if (S.fx && S.fx.id !== this.fxVisto) { this.fxVisto = S.fx.id; extra = Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)); }
-    const vezDe = S.fase === 'corte' ? S.cortador : S.vez;
+    const vezDe = this.deQuem();
     const j = vezDe != null && S.lugares[vezDe];
-    const espera = !j ? 0 : j.robo ? 750 + Math.random() * 650 : this.solo ? null : this.conectado(j.uid) ? 45000 : 9000;
-    if (S.fase === 'corte') { if (espera != null) { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
+    const aqui = j && !j.robo && this.conectado(j.uid);    // pessoa presente: joga no tempo dela
+    const espera = !j ? 0 : aqui ? Math.max(200, S.fim - Relogio.agora() + 500) : j.robo ? 750 + Math.random() * 650 : 5000;
+    if (aqui) extra = 0;
+    if (S.fase === 'corte') { { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
     else if (S.fase === 'virada') { ms = S.inverteu ? 4300 : 2900; faz = () => Motor.distribuir(S); }
-    else if (S.fase === 'jogo') { if (espera != null) { ms = espera; faz = () => this.jogarRobo(vezDe); } }
+    else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }
     else if (S.fase === 'fimVaza') { ms = 1500; faz = () => Motor.recolher(S); }
     else if (S.fase === 'fimMao' && !this.solo) { ms = 9000; faz = () => Motor.novaMao(S); }
     if (faz) this.t = setTimeout(() => { faz(); this.publicar(); }, ms + extra);
@@ -83,7 +100,7 @@ class Anfitriao {
 // ===== TREINO: mesa local contra robôs =====
 class MesaTreino {
   constructor(nome, aoMudar) {
-    this.solo = true; this.uid = 'eu';
+    this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
     const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
     this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.mao = s.maos ? [...s.maos[this.h.lugarDe('eu')]] : []; aoMudar(this); } });
     this.h.chefe = 'eu';
@@ -164,6 +181,7 @@ class MesaOnline {
     const { onValue } = Fire.D, erro = e => { console.warn(e); };
     const json = s => { try { return JSON.parse(s.val()); } catch { return null; } };
     this.soltar.push(
+      onValue(Fire.D.ref(Fire.db, '.info/serverTimeOffset'), s => { Relogio.dif = s.val() || 0; }),
       onValue(this.r('meta/host'), s => { this.host = s.val(); if (this.host !== this.uid && this.h && !this.criando) this.largar(); if (!this.host && this.v) this.fim(); else { this.vigiar(); this.aoMudar(this); } }, erro),
       onValue(this.r('jogadores'), s => { this.jog = s.val() || {}; if (this.h) this.conferir(); this.vigiar(); this.aoMudar(this); }, erro),
       onValue(this.r('pub'), s => { const v = json(s); if (!v) return; this.novoV = v; this.juntar(); }, erro),
@@ -187,7 +205,7 @@ class MesaOnline {
   // ----- conduzir -----
   assumir(S, novo) {
     if (this.h) this.h.parar();
-    this.host = this.uid;
+    this.host = this.uid; if (S.fim) S.fim = Math.max(S.fim, Relogio.agora() + 6000);
     this.h = new Anfitriao({ S, conectado: u => !!(this.jog[u] && this.jog[u].on), mudou: s => this.gravar(s) });
     this.h.chefe = this.uid;
     if (novo) this.h.sentar(this.uid, this.nome);

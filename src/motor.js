@@ -28,10 +28,12 @@ const Motor = (() => {
   }
   function novaMao(S, rnd = sorteio) {
     if (S.mao > 0) S.carteador = (S.carteador + 1) % 4;
+    // quem levou a última rodada recebe a primeira carta (e abre); na primeira mão, quem está depois do carteador
+    const primeiro = S.mao > 0 && S.ultima ? S.ultima.l : (S.carteador + 1) % 4;
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
       monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, inverteu: false, bateu: false,
-      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false,
+      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [],
     });
     efeitos(S, []);
   }
@@ -56,7 +58,7 @@ const Motor = (() => {
     return true;
   }
   function distribuir(S) {
-    S.lider = S.vez = (S.carteador + 1) % 4;
+    S.lider = S.vez = S.primeiro;
     for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) S.maos[(S.lider + i) % 4].push(S.monte.shift());
     S.fase = 'jogo';
     efeitos(S, [{ k: 'cartas' }]);
@@ -107,7 +109,7 @@ const Motor = (() => {
     if (S.fase !== 'jogo' || S.vez !== l || !S.maos[l].includes(c) || trava(S, l, c)) return false;
     const antes = vencendo(S), copas = S.trunfo === 'c', fx = [];
     S.maos[l].splice(S.maos[l].indexOf(c), 1);
-    S.mesa.push({ l, c });
+    S.mesa.push({ l, c }); S.saiu.push(c);
     const tr = ehTrunfo(S, c);
     if (tr && val(c) === '7') S.seteSaiu = true;
     if (antes && ganha(S, c, antes.c)) {
@@ -183,34 +185,58 @@ const Motor = (() => {
   }
 
   // ----- robô -----
-  function robo(S, l) {
-    const ok = permitidas(S, l), v = vencendo(S), n = S.mesa.length, faltam = 3 - n;
-    const p = S.mesa.reduce((s, j) => s + pts(j.c), 0), fim = S.rodada >= 7;
+  // Jogada por instinto: dá uma nota para cada carta. Os pesos saíram de treino (testes/treinar.js).
+  const PESOS = [3.534, 1.985, 5.237, .916, .552, .807, .063, .437, .186, .35, 4.534, 8.283, 60, 2];
+  function instinto(S, l, P = PESOS, ruido = .8) {
+    const ok = permitidas(S, l); if (ok.length < 2) return ok[0];
+    const v = vencendo(S), n = S.mesa.length, faltam = 3 - n, fim = S.rodada >= 7, sete = '7' + S.trunfo;
+    let p = 0; for (const j of S.mesa) p += pts(j.c);
+    const meu = v && dupla(v.l) === dupla(l), relar = S.mesa.some(j => j.c === sete && dupla(j.l) !== dupla(l));
     const meuAs = S.maos[l].includes('A' + S.trunfo);
     let melhor = ok[0], nota = -1e9;
     for (const c of ok) {
-      const tr = ehTrunfo(S, c), x = pts(c);
-      const custo = tr ? (fim ? .4 : 1) * (2 + forca(c) * .7 + (alto(c) ? 5 : 0)) : 0;
+      const tr = ehTrunfo(S, c), x = pts(c), custo = tr ? (fim ? P[3] : 1) * (P[0] + forca(c) * P[1] + (alto(c) ? P[2] : 0)) : 0;
       let g;
-      if (!v) g = tr ? -custo : -x * .8;                                            // abrindo a rodada
+      if (!v) g = tr ? -custo : -x * P[4];
       else if (ganha(S, c, v.c)) {
-        const meu = dupla(v.l) === dupla(l);
-        const seg = !faltam ? 1 : tr ? .6 + forca(c) * .04 : alto(c) ? .6 : .3;
+        const seg = !faltam ? 1 : tr ? P[5] + forca(c) * P[6] : alto(c) ? P[7] : P[8];
         g = (2 * seg - 1) * (p + x) - custo - (meu && !faltam ? p : 0);
-      } else if (dupla(v.l) === dupla(l)) g = (faltam ? .35 : 1) * (p + x) - custo - (tr ? 2 : 0);
+      } else if (meu) g = (faltam ? P[9] : 1) * (p + x) - custo - (tr ? P[13] : 0);
       else g = -(p + x) - custo;
-      if (c === 'A' + S.trunfo && S.mesa.some(j => j.c === '7' + S.trunfo && dupla(j.l) !== dupla(l))) g += 60;
-      if (c === '7' + S.trunfo && !ultimaRodada(S)) {
-        g -= meuAs ? 0 : Math.max(0, 9 - S.rodada);                                 // medo do relé
-        if (S.rodada === 0 && n === 0) g += meuAs ? 40 : 8;                         // rodar o sete
+      if (relar && c === 'A' + S.trunfo) g += P[12];
+      if (c === sete && !ultimaRodada(S)) {
+        g -= meuAs ? 0 : Math.max(0, P[10] - S.rodada);
+        if (S.rodada === 0 && n === 0) g += meuAs ? 40 : P[11];
         if (S.rodada === 8) g += 12;
       }
-      g += Math.random() * .8;
+      g += Math.random() * ruido;
       if (g > nota) { nota = g; melhor = c; }
     }
     return melhor;
   }
+  // Jogada pensada: lembra o que já saiu, imagina muitas distribuições possíveis das cartas
+  // que não viu, joga cada uma até o fim e escolhe a carta que mais rende. Não espia a mão de ninguém.
+  function robo(S, l, ms = 90, maximo = 260) {
+    const ok = permitidas(S, l); if (ok.length < 2) return ok[0];
+    const vi = new Set([...S.saiu, ...S.maos[l]]); if (S.vira) vi.add(S.vira);
+    const ocultas = NAIPES.flatMap(n => FORCA.map(v => v + n)).filter(c => !vi.has(c));
+    const soma = ok.map(() => 0), meu = dupla(l), t0 = Date.now(); let k = 0;
+    while (k < maximo && (k < 12 || Date.now() - t0 < ms)) {
+      for (let i = ocultas.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ocultas[i], ocultas[j]] = [ocultas[j], ocultas[i]]; }
+      let q = 0; const maos = S.maos.map((m, i) => i === l ? m : ocultas.slice(q, q += m.length));
+      const monte = ocultas.slice(q); if (S.vira && S.monte.length) monte.push(S.vira);
+      ok.forEach((c, i) => {
+        const T = { ...S, maos: maos.map(m => m.slice()), monte: monte.slice(), mesa: S.mesa.slice(), placar: S.placar.slice(), pontos: S.pontos.slice(), vazas: S.vazas.slice(), extras: [], saiu: [], fx: { id: 0, l: [] } };
+        jogar(T, l, c);
+        while (T.fase === 'jogo' || T.fase === 'fimVaza') T.fase === 'jogo' ? jogar(T, T.vez, instinto(T, T.vez, PESOS, 1.5)) : recolher(T);
+        const d = T.placar[meu] - T.placar[1 - meu];
+        soma[i] += d + (T.fase === 'fimPartida' ? (T.campeao === meu ? 1.5 : -1.5) : 0) + (T.pontos[meu] - T.pontos[1 - meu]) / 150;
+      });
+      k++;
+    }
+    return ok[soma.indexOf(Math.max(...soma))];
+  }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, trocarDois, podeTrocar, recolher, vencendo, trava, permitidas, visao, robo, ultimaRodada };
+    jogar, trocarDois, podeTrocar, recolher, vencendo, trava, permitidas, visao, robo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

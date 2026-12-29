@@ -36,9 +36,11 @@ const Som = (() => {
   const fogos = (t, n) => { for (let i = 0; i < n; i++) { const a = t + i * .42; nota(a, 500, .3, .07, 'sine', 1900); chiado(a + .32, .5, 2600, 500, .4, .6); nota(a + .32, 95, .25, .4, 'sine', 40); } };
   const T = {
     carta: t => chiado(t, .09, 3200, 900, .4, .9),
-    cartas: t => { for (let i = 0; i < 8; i++) chiado(t + i * .07, .06, 3000, 1100, .26, .9); },
+    cartas: t => { for (let i = 0; i < 12; i++) chiado(t + i * .1, .06, 3000, 1100, .26, .9); },
     embaralha: t => { for (let i = 0; i < 16; i++) chiado(t + i * .034, .035, 2400 + i * 90, 1500, .22, 1.3); },
-    recolhe: t => chiado(t, .22, 900, 2600, .26, .8),
+    recolhe: t => { chiado(t, .22, 900, 2600, .26, .8); for (let i = 0; i < 4; i++) chiado(t + .2 + i * .13, .06, 3000, 1100, .2, .9); },
+    tique: t => nota(t, 980, .045, .22, 'square', 900, 2500),
+    tempo: t => { nota(t, 300, .16, .3, 'square', 210, 900); nota(t + .17, 210, .3, .3, 'square', 130, 900); },
     vez: t => { nota(t, 660, .12, .16, 'sine'); nota(t + .1, 880, .18, .16, 'sine'); },
     toque: t => nota(t, 520, .06, .13, 'sine', 700),
     nao: t => { nota(t, 190, .1, .2, 'square', 170, 700); nota(t + .11, 150, .15, .2, 'square', 130, 700); },

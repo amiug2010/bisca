@@ -7,7 +7,7 @@ const FUNDOS = {
 const Loja = {
   d: (() => { try { return JSON.parse(localStorage.bisca || '{}'); } catch { return {}; } })(),
   guardar(k, v) { this.d[k] = v; try { localStorage.bisca = JSON.stringify(this.d); } catch {} },
-  get op() { return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] ? this.d.estilo : 'classico'; },
+  get op() { if (this.d.opV !== 2) { const { trocaDois, ...o } = this.d.op || {}; this.d.op = o; this.d.opV = 2; } return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] ? this.d.estilo : 'classico'; },
   get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get fundo() { return FUNDOS[this.d.fundo] ? this.d.fundo : 'azul'; },
   idLocal() { if (!this.d.id) this.guardar('id', 'j' + Math.random().toString(36).slice(2, 12)); return this.d.id; },
 };
@@ -29,16 +29,16 @@ const htmlAjustes = () => `<h3>Estilo das cartas</h3>${htmlEstilos()}
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
   <div class="desl"><label for="aVolume">Volume</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
   <h3>Cor de fundo</h3><div class="cores" role="group" aria-label="Cor de fundo">${Object.entries(FUNDOS).map(([k, [n, h, c, l, clara]]) => `<button data-a="fundo" data-k="${k}" aria-pressed="${k === Loja.fundo}"><i style="--h:${h};--c:${c};--l:${l};--s:${clara ? -1 : 1}"></i>${n}</button>`).join('')}</div>`;
-const LISTAFX = [['cortar', 'Cortar'], ['cortarAlto', 'Cortar com 7 ou ás'], ['encarte', 'Encartar com 7 ou ás'], ['rele', 'Relé'], ['releFundo', 'Relé de fundo'], ['releCopas', 'Relé de copas'], ['gato', 'Cara de gato'], ['releFundoCopas', 'Relé de fundo de copas'], ['releFundoCopasGato', 'Relé de fundo de copas e cara de gato']];
+const LISTAFX = [['encartar', 'Encartar'], ['cortar', 'Cortar'], ['cortarAlto', 'Cortar com 7 ou ás'], ['encarte', 'Encartar com 7 ou ás'], ['rele', 'Relé'], ['releFundo', 'Relé de fundo'], ['releCopas', 'Relé de copas'], ['gato', 'Cara de gato'], ['releFundoCopas', 'Relé de fundo de copas'], ['releFundoCopasGato', 'Relé de fundo de copas e cara de gato']];
 const JANELAS = {
   ajustes: () => `${topo('Ajustes')}${htmlAjustes()}<h3>Ver os efeitos, do mais fraco ao mais forte</h3><div class="efs">${LISTAFX.map(([k, n]) => `<button data-a="verfx" data-k="${k}">${n}</button>`).join('')}</div>`,
   pausa: () => `${topo(mesa && mesa.solo ? 'Jogo pausado' : 'Pausa')}${mesa && !mesa.solo ? '<p class="nota">A mesa online continua rodando. Você tem 15 segundos para jogar; depois disso, cai uma carta aleatória.</p>' : ''}${htmlAjustes()}
     <div class="pilha" style="margin-top:20px"><button class="b" data-a="fechar">Continuar</button><button class="b s" data-a="regras">Regras</button><button class="b s" data-a="sair">Sair da mesa</button></div>`,
-  regras: () => `${topo('Regras')}<div class="regras"><p>Duas duplas, 3 cartas na mão, baralho sem 8, 9 e 10. Ganha a mão quem passar de 60 pontos. A partida vai a 4.</p>
+  regras: () => `${topo('Regras')}<div class="regras"><p>Duas duplas, 3 cartas na mão, baralho sem 8, 9 e 10. Ganha o ponto quem passar de 60. A partida vai a 4.</p>
     <h3>Força e valor</h3><p>Ás 11, sete 10, rei 4, valete 3, dama 2. As outras não valem nada: 6, 5, 4, 3 e 2, nessa ordem.</p>
-    <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Vencer a mão</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir a mão com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
-    <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 15 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Na mão seguinte, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e a próxima mão vale mais 1.</li><li>Dá para falar com a dupla pelo botão Falar, na sua vez ou na dela. Todo mundo vê.</li></ul>
+    <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Ganhar o ponto</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
+    <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa.</li><li>Quem recebeu o 2 de trunfo pode trocar pela carta virada, só antes da primeira carta ser jogada.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 15 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -79,7 +79,7 @@ function desenharLobby() {
   if (eu < 0) { $('lobbyMeio').innerHTML = '<div class="caixa pilha"><h2>Mesa cheia</h2><p>Os quatro lugares já estão ocupados.</p><button class="b" data-a="sairja">Voltar</button></div>'; return; }
   const chefe = mesa.chefe, n = v.lugares.filter(Boolean).length, rol = $('lobby').scrollTop, est = $('lobby').querySelector('.estilos')?.scrollLeft || 0;
   const lug = i => { const x = v.lugares[i], on = x && (mesa.solo || x.uid === mesa.uid || mesa.jog[x.uid]?.on); return x ? `<div class="lug l${i} d${i % 2}" style="text-align:center">${esc(x.nome)}<small>${x.uid === mesa.uid ? 'você' : on ? 'na mesa' : 'caiu'}</small></div>` : `<button class="lug v l${i} d${i % 2}" data-a="lugar" data-n="${i}">Livre<small>sentar</small></button>`; };
-  const OP = [['asPreso', 'Ás preso', 'O ás de trunfo só sai depois do 7.'], ['trocaDois', 'Trocar o 2 pela virada', 'Quem tem o 2 de trunfo pega a carta virada.'], ['copasVitoria', 'Vitória em copas vale 2', 'Fora isso, vencer a mão vale 1.']];
+  const OP = [['asPreso', 'Ás preso', 'O ás de trunfo só sai depois do 7.'], ['trocaDois', 'Trocar o 2 pela virada', 'Só antes da primeira carta ser jogada.'], ['copasVitoria', 'Ponto em copas vale 2', 'Fora isso, ganhar o ponto vale 1.']];
   $('lobbyMeio').innerHTML = `<div class="topo"><button class="lk" data-a="sairja">Sair</button><button class="lk" data-a="ajustes">Ajustes</button></div>
     ${mesa.solo ? '<h2>Mesa de treino</h2>' : `<div class="caixa pilha"><div class="cod"><div><span class="nota">Código da mesa</span><br><b>${mesa.cod}</b></div><button class="b" data-a="convidar">Convidar</button></div></div>`}
     <div class="caixa"><div class="mesinha"><i>${n === 4 ? 'Mesa completa' : 'Lugar livre<br>vira robô'}</i>${[0, 1, 2, 3].map(lug).join('')}</div></div>
@@ -124,7 +124,7 @@ function por(k, c, x, y, r, s, z, de, cls = '') {
 }
 function desenharJogo() {
   mostrar('jogo'); medidas(); const v = mesa.v, eu = meuLugar(), mao = mesa.mao; vivos.forEach(e => e._ok = false);
-  const S = { ...v, maos: { [eu]: mao } }, jogando = v.fase === 'jogo' || v.fase === 'fimVaza';
+  const S = { ...v, maos: { [eu]: mao } }, jogando = ['jogo', 'fimVaza', 'troca'].includes(v.fase);
   // monte de compras no canto, com a virada por baixo
   const [mx, my] = G.monte, ms = G.deitado ? .62 : .6, comMonte = v.nMonte && jogando;
   if (comMonte) {
@@ -166,16 +166,18 @@ function desenharJogo() {
   }
   $('nmonte').hidden = !comMonte; if (comMonte) { $('nmonte').textContent = v.nMonte; $('nmonte').style.left = mx - 3 + 'px'; $('nmonte').style.top = my - 14 + 'px'; }
   $('ultima').hidden = !v.ultima || !jogando; $('ultima').style.top = (G.deitado ? 64 : G.monte[1] - 32) + 'px'; $('ultima').innerHTML = `Última<small>${v.vazas ? `${v.vazas[nos]} × ${v.vazas[1 - nos]}` : ''}</small>`;
-  $('dica').hidden = !minhaVez || !!enviada; $('dica').style.top = (G.deitado ? G.maoY - G.ch / 2 - 22 : G.maoY - G.ch / 2 - 28) + 'px'; tiquetaque();
-  $('troca').hidden = !(minhaVez && Motor.podeTrocar(v, eu, mao)); $('troca').style.top = G.maoY - G.ch / 2 - 52 + 'px';
-  travarFalas(); desenharCorte(v, eu); desenharResultado(v, nos);
+  $('dica').hidden = !(v.fase === 'troca' || (minhaVez && !enviada)); $('dica').style.top = (G.deitado ? G.maoY - G.ch / 2 - 22 : G.maoY - G.ch / 2 - 28) + 'px'; tiquetaque();
+  $('troca').hidden = !Motor.podeTrocar(v, eu, mao); $('troca').style.top = G.cy - 26 + 'px'; if (v.vira) $('troca').textContent = `Trocar o 2 pelo ${v.vira[0]}`;
+  montarFalas(); $('emo').classList.toggle('chama', conjunto() === 'c'); $('aura').classList.toggle('on', minhaVez || (v.fase === 'corte' && v.cortador === eu));
+  desenharCorte(v, eu); desenharResultado(v, nos);
 }
 const G2 = {};
 // relógio da vez: barra no nome de quem joga e contagem para mim
 function tiquetaque() {
   const v = mesa && mesa.v; if (!v || !v.fim || $('jogo').hidden || (mesa.solo && mesa.h.pausado)) return;
-  const l = v.fase === 'corte' ? v.cortador : v.vez, falta = Math.max(0, Math.min(VEZ, v.fim - Relogio.agora())), s = Math.ceil(falta / 1000), eu = l === meuLugar();
-  const b = $('p' + rel(l))?.querySelector('.tempo'); if (b) b.style.transform = `scaleX(${falta / VEZ})`;
+  const l = v.fase === 'corte' ? v.cortador : v.vez, falta = Math.max(0, Math.min(v.dura, v.fim - Relogio.agora())), s = Math.ceil(falta / 1000), eu = l === meuLugar();
+  const b = $('p' + rel(l))?.querySelector('.tempo'); if (b) b.style.transform = `scaleX(${falta / v.dura})`;
+  if (v.fase === 'troca') { const h = `Troca do 2 · <b>${s}</b>`; if ($('dica')._h !== h) $('dica').innerHTML = $('dica')._h = h; $('dica').classList.remove('pressa'); return; }
   if (!eu) return; const d = $('dica'), c = $('tcorte'); d.classList.toggle('pressa', s <= 5);
   const h = `${v.mesa?.length ? 'Sua vez' : 'Você abre'} · <b>${s}</b>`; if (d._h !== h) d.innerHTML = d._h = h; if (c) c.textContent = s;
   if (s <= 5 && G2.tique !== v.seq + '.' + s) { G2.tique = v.seq + '.' + s; if (s) Som.toca('tique'); }
@@ -185,10 +187,10 @@ let chCorte = '';
 function desenharCorte(v, eu) {
   const c = $('corte'), meu = v.cortador === eu, ch = v.fase === 'corte' ? `c${v.mao}${meu}${Loja.estilo}${v.lugares[v.cortador].nome}` : v.fase === 'virada' ? `v${v.mao}${Loja.estilo}` : '';
   if (ch === chCorte) return; chCorte = ch; c.hidden = !ch; if (!ch) return;
-  const extra = v.acumula ? `<p><b>Esta mão vale mais ${v.acumula}, pelo empate.</b></p>` : '';
+  const extra = v.acumula ? `<p><b>Este ponto vale mais ${v.acumula}, pelo empate.</b></p>` : '';
   if (v.fase === 'corte') {
     c.innerHTML = meu ? `<div class="caixa"><h2>Você corta</h2><p>Toque no ponto do baralho onde quer cortar, ou bata copas. Tempo: <b id="tcorte">15</b></p>${extra}<div class="baralho" id="baralho" role="slider" tabindex="0" aria-label="Ponto do corte" aria-valuemin="1" aria-valuemax="39" aria-valuenow="20">${[...Array(20)].map((_, i) => `<div class="c" style="left:calc((100% - 68px)*${i / 19})">${Baralhos.svg(null, Loja.estilo)}</div>`).join('')}</div><button class="b" data-a="copas">Bater copas ${Baralhos.icone('c').replace('class="np verm', 'style="fill:currentColor" class="np')}</button></div>`
-      : `<div class="caixa"><h2>${esc(nomeDe(v.cortador))} vai cortar</h2><p>Mão ${v.mao}. ${esc(nomeDe(v.carteador))} dá as cartas.</p>${extra}</div>`;
+      : `<div class="caixa"><h2>${esc(nomeDe(v.cortador))} vai cortar</h2><p>Ponto ${v.mao}. ${esc(nomeDe(v.carteador))} dá as cartas.</p>${extra}</div>`;
   } else c.innerHTML = `<div class="caixa vira">${v.bateu ? `<div style="font-size:92px;line-height:1">${Baralhos.icone('c')}</div><h2>Trunfo é copas</h2><p>${esc(nomeDe(v.cortador))} bateu copas.</p>`
       : `${carta(v.vira)}${v.inverteu ? `<div class="avesso" aria-hidden="true">${Baralhos.icone(v.vira[1])}<span class="letra" style="font-size:22px">vira</span>${Baralhos.icone(v.trunfo)}</div>` : ''}<h2>Trunfo é ${Baralhos.NOME[v.trunfo]}</h2>${v.inverteu ? `<p>Saiu ${Baralhos.nome(v.vira).toLowerCase()} no corte: o naipe virou ao avesso.</p>` : ''}`}</div>`;
 }
@@ -197,11 +199,11 @@ function desenharResultado(v, nos) {
   const r = $('resultado'), fim = v.fase === 'fimPartida', ch = (v.fase === 'fimMao' || fim) && !Efeitos.ocupado() ? v.fase + v.seq + (mesa.chefe ? 1 : 0) : '';
   if (ch === chRes) return; chRes = ch; r.hidden = !ch; if (!ch) return;
   const d = fim ? v.campeao : v.resumo.d, ganhou = d === nos, cheia = v.pontos && v.pontos[0] + v.pontos[1] === 120;
-  r.innerHTML = `<div class="caixa res"><h2>${d < 0 ? 'Empatou!' : fim ? (ganhou ? 'Vocês ganharam!' : 'Eles ganharam') : ganhou ? 'A mão é nossa!' : 'A mão é deles'}</h2>
+  r.innerHTML = `<div class="caixa res"><h2>${d < 0 ? 'Empatou!' : fim ? (ganhou ? 'Vocês ganharam!' : 'Eles ganharam') : ganhou ? 'O ponto foi nosso!' : 'O ponto foi deles'}</h2>
     ${fim ? `<p><b>${v.placar[nos]} a ${v.placar[1 - nos]}</b>${v.gato ? ', cara de gato' : ''}</p>` : ''}
     ${cheia ? `<div class="pts"><div class="d0"><b>${v.pontos[nos]}</b>Nós</div><div class="d1"><b>${v.pontos[1 - nos]}</b>Eles</div></div>` : ''}
-    ${v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: a próxima mão vale mais 1.</p>'}
-    ${fim ? (mesa.chefe ? '<button class="b" data-a="comecar">Jogar de novo</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<p class="nota">Quem conduz a mesa pode começar outra.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.solo ? '<button class="b" data-a="seguir">Próxima mão</button>' : '<p class="nota">A próxima mão começa já já.</p>'}</div>`;
+    ${v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: o próximo ponto vale mais 1.</p>'}
+    ${fim ? (mesa.chefe ? '<button class="b" data-a="comecar">Jogar de novo</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<p class="nota">Quem conduz a mesa pode começar outra.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.solo ? '<button class="b" data-a="seguir">Próximo ponto</button>' : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
 }
 function tocarEfeitos(v) {
   if (!v.fx || v.fx.id === fxVisto) return; const pular = fxVisto === -1; fxVisto = v.fx.id; if (pular) return;
@@ -212,7 +214,8 @@ function tocarEfeitos(v) {
     if (f.k === 'capote') t.sub = dd === nos ? 'Eles não passaram de 30' : 'Não passamos de 30';
     if (f.k === 'gato') t.sub = dd === nos ? '4 a 0 para nós' : '4 a 0 para eles';
     if (f.k === 'tempo') { Som.toca('tempo'); aviso(f.l === meuLugar() ? 'Seu tempo acabou: caiu uma carta aleatória.' : `Acabou o tempo de ${quem}.`); continue; }
-    if (f.k === 'inicio' || f.k === 'troca') { Som.toca(f.k === 'inicio' ? 'embaralha' : 'cartas'); continue; }
+    if (f.k === 'troca') { Som.toca('recolhe'); aviso(`${quem} trocou o 2 pela virada.`); continue; }
+    if (f.k === 'inicio') { Som.toca(f.k === 'inicio' ? 'embaralha' : 'cartas'); continue; }
     if (['fimMao', 'recolhe', 'carta', 'cartas'].includes(f.k)) Som.toca(f.k); else Efeitos.toca(f.k, t);
   }
 }
@@ -227,34 +230,77 @@ function atualizar() {
 Efeitos.aoAcabar = () => { if (mesa && mesa.v && mesa.v.fase !== 'lobby') atualizar(); };
 Efeitos.centro = () => (mesa && mesa.v && mesa.v.fase !== 'lobby' ? [G.cx, G.cy] : [innerWidth / 2, innerHeight / 2]);
 
+// ----- gestos: a faca de quem pede corte e a mão de quem pede para encher -----
+const Gestos = (() => {
+  const T = '#1a1c2b', DEDOS = [[14, 50, 19, 62, -13], [34, 24, 20, 82, -4], [56, 14, 21, 92, 2], [79, 26, 20, 80, 8]];
+  function mao(palma, cor) {
+    const f = `<g>${DEDOS.map(([x, y, w, h, r]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" transform="rotate(${r} ${x + w / 2} ${y + h})"/>`).join('')}<rect x="17" y="80" width="82" height="70" rx="26"/><rect x="87" y="80" width="22" height="64" rx="11" transform="rotate(36 98 140)"/><rect x="33" y="120" width="52" height="70" rx="8"/></g>`;
+    const giz = `fill="none" stroke="#8a5230" stroke-width="3" stroke-linecap="round"`;
+    const det = palma ? `<path d="M30 100Q52 90 66 112M26 116Q50 104 72 134M84 92Q58 104 62 144" ${giz}/>${DEDOS.map(([x, y, w, h, r]) => `<path d="M${x + 4} ${y + h * .36}h${w - 8}M${x + 4} ${y + h * .62}h${w - 8}" ${giz} stroke-width="2.2" transform="rotate(${r} ${x + w / 2} ${y + h})"/>`).join('')}`
+      : DEDOS.map(([x, y, w, h, r]) => `<g transform="rotate(${r} ${x + w / 2} ${y + h})"><rect x="${x + 4.5}" y="${y + 4}" width="${w - 9}" height="14" rx="5" fill="#ffe3d0"/><path d="M${x + 5} ${y + h * .5}q${w / 2 - 5} -4 ${w - 10} 0" ${giz} stroke-width="2.4"/></g>`).join('');
+    const g = `<g fill="${T}" stroke="${T}" stroke-width="9" stroke-linejoin="round">${f}</g><g fill="${palma ? '#e9b48c' : '#c98a5e'}">${f}</g>${det}<path d="M24 172H94V240H24Z" fill="${cor}" stroke="${T}" stroke-width="5"/><path d="M24 184H94" stroke="${T}" stroke-width="3" opacity=".4"/>`;
+    return `<g${palma ? ' transform="translate(118 0) scale(-1 1)"' : ''}>${g}</g>`;
+  }
+  const svg = (vb, w, h, dentro) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', vb); e.style.width = w + 'px'; e.style.height = h + 'px'; e.innerHTML = dentro; return e; };
+  // faca por baixo das cartas de quem pediu, cortando o ar de um lado ao outro e voltando
+  function faca(q) {
+    const eu = !q, w = G.cw * (eu ? 1.75 : 1.15), h = w * .27, [x, y] = G.lug[q], ang = [0, -90, 180, 90][q];
+    const cx = x, cy = eu ? y + G.ch * .4 : q === 2 ? y + G.ch * .5 : y + G.cw * .6, alc = eu ? G.cw * 1.75 : G.ch * .72;
+    const e = svg('0 0 220 60', w, h, `<path d="M6 40Q70 4 142 14V44Q70 52 6 40Z" fill="#dfe7ef" stroke="${T}" stroke-width="5" stroke-linejoin="round"/><path d="M18 39Q78 45 140 38" fill="none" stroke="#fff" stroke-width="4"/><rect x="140" y="9" width="10" height="40" rx="3" fill="#e2b45c" stroke="${T}" stroke-width="4"/><path d="M150 16H204Q214 16 214 28T204 42H150Z" fill="#7a4524" stroke="${T}" stroke-width="5"/><circle cx="168" cy="29" r="3.500" fill="#e2b45c"/><circle cx="194" cy="29" r="3.500" fill="#e2b45c"/>`);
+    $('sob').append(e); Som.toca('faca');
+    const rad = ang * Math.PI / 180, em = (d, lado, gira) => { const px = cx + Math.cos(rad) * d - Math.sin(rad) * lado, py = cy + Math.sin(rad) * d + Math.cos(rad) * lado; return `translate(${px - w / 2}px,${py - h / 2}px) rotate(${ang + gira}deg)`; };
+    e.animate([{ transform: em(alc * 1.5, 0, 16), opacity: 0 }, { transform: em(alc * 1.2, 0, 14), opacity: 1, offset: .12, easing: 'cubic-bezier(.5,0,.2,1)' }, { transform: em(-alc * 1.2, 6, -12), opacity: 1, offset: .42 }, { transform: em(-alc * 1.2, 0, -14), opacity: 1, offset: .5, easing: 'cubic-bezier(.5,0,.2,1)' }, { transform: em(alc * 1.2, 8, 10), opacity: 1, offset: .84 }, { transform: em(alc * 1.6, 0, 16), opacity: 0 }], { duration: 950, fill: 'both' }).onfinish = () => e.remove();
+    [160, 520].forEach((ms, i) => setTimeout(() => Efeitos.solta({ tipo: 'risco', x: cx, y: cy, r: rad + (i ? 0 : Math.PI), raio: alc * 1.15, l: eu ? 24 : 14, cor: '#ffffffb0', vida: .34 }), ms));
+  }
+  // onde a mão bate: um pouco à frente de quem falou
+  function lugar(q) { const [x, y] = G.lug[q], k = q ? .52 : .3; return [x + (G.cx - x) * k + (q ? 0 : G.cw * .9), y + (G.cy - y) * (q ? k : .62), [0, -90, 180, 90][q]]; }
+  function bate(q, virada) {
+    const [x, y, ang] = lugar(q), w = G.cw * (virada ? 1.05 : 1.3), h = w * 200 / 120, cor = `var(--${q % 2 ? 'rosa' : 'azul'})`, e = svg('0 0 120 200', w, h, mao(false, cor));
+    $('gestos').append(e); Som.toca(virada ? 'tapinha' : 'tapa'); const rad = ang * Math.PI / 180;
+    const em = (s, sx = 1, longe = 0, g = 0) => `translate(${x - w / 2 - Math.sin(rad) * -longe * -1}px,${y - h / 2 + Math.cos(rad) * longe}px) rotate(${ang + g}deg) scale(${s * sx},${s})`;
+    const sombra = { filter: 'drop-shadow(0 26px 14px #0007)' }, chao = { filter: 'drop-shadow(0 3px 2px #0009)' };
+    if (!virada) {
+      e.animate([{ transform: em(1.5, 1, h * .8, -8), opacity: 0, ...sombra }, { transform: em(1.45, 1, h * .1, -6), opacity: 1, ...sombra, offset: .14, easing: 'cubic-bezier(.8,0,1,.6)' }, { transform: em(1), ...chao, offset: .21 }, { transform: em(1.02), ...chao, offset: .72, opacity: 1 }, { transform: em(1.3, 1, h * .8), opacity: 0, ...sombra }], { duration: 1050, fill: 'both' }).onfinish = () => e.remove();
+      setTimeout(() => { Efeitos.onda(x, y, 170, '#ffffffcc', 0, 14); Efeitos.onda(x, y, 110, '#ffd24a', .05, 8); for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28; Efeitos.solta({ tipo: 'faisca', x, y, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, atrito: .94, s: 3, vida: .45, cor: '#fff' }); } }, 215); Efeitos.tremer(15, 520, .215);
+    } else {
+      e.animate([{ transform: em(1.3, 1, h * .7), opacity: 0, ...sombra }, { transform: em(1.18), opacity: 1, ...sombra, offset: .09 }, { transform: em(1), ...chao, offset: .15 }, { transform: em(1), ...chao, offset: .28 }, { transform: em(1.18), ...sombra, offset: .38 }, { transform: em(1.2, .04), ...sombra, offset: .45 }, { transform: em(1.18), ...sombra, offset: .52 }, { transform: em(1), ...chao, offset: .6 }, { transform: em(1), ...chao, opacity: 1, offset: .82 }, { transform: em(1.2, 1, h * .7), opacity: 0, ...sombra }], { duration: 1450, fill: 'both' }).onfinish = () => e.remove();
+      setTimeout(() => { e.innerHTML = mao(true, cor); }, 652); [215, 870].forEach((ms, i) => { setTimeout(() => Efeitos.onda(x, y, 80, i ? '#ffd24a' : '#fff', 0, 6), ms); Efeitos.tremer(3, 180, ms / 1000); });
+    }
+  }
+  return { fala(k, q) { if (k === 'c1' || k === 'corta') faca(q); else if (k === 'c2' || k === 'enche') bate(q); else if (k === 'c5') bate(q, true); }, faca, bate };
+})();
 // ----- emotes -----
 let pergunta = null, ultFala = 0; const tmBalao = [];
-const podePerguntar = () => mesa.v.fase === 'jogo' && mesa.v.vez % 2 === meuLugar() % 2;
+// na minha vez eu pergunto; na vez da dupla eu peço
+const conjunto = () => mesa.v.fase !== 'jogo' ? '' : mesa.v.vez === meuLugar() ? 'q' : mesa.v.vez === (meuLugar() + 2) % 4 ? 'c' : '';
 function menuFalas(ab) {
-  const d = $('falas'); if (d.hidden === !ab) return; $('emo').setAttribute('aria-expanded', ab); d.hidden = !ab; mesa && mesa.pausar(ab);
-  const bt = ks => ks.map(k => `<button data-a="falar" data-k="${k}">${FALAS[k].e ? FALAS[k].e + ' ' : ''}${FALAS[k].t}</button>`).join('');
-  if (ab) { d.innerHTML = `<h3>Perguntar para a dupla<span id="soVez"> (na sua vez ou na dela)</span></h3><div>${bt(['q8', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'])}</div><h3>Responder</h3><div>${bt(['sim', 'nao'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])}</div>`; travarFalas(); }
+  const d = $('falas'); if (d.hidden === !ab) return; $('emo').setAttribute('aria-expanded', ab); d.hidden = !ab; mesa && mesa.pausar(ab); if (ab) { d.dataset.cj = '?'; montarFalas(); }
 }
-function travarFalas() { if ($('falas').hidden) return; const ok = podePerguntar(); $('falas').querySelectorAll('[data-k^=q]').forEach(b => b.disabled = !ok); }
+function montarFalas() {
+  const d = $('falas'), cj = conjunto(); if (d.hidden || d.dataset.cj === cj) return; d.dataset.cj = cj;
+  const bt = (ks, off) => ks.map(k => `<button data-a="falar" data-k="${k}"${off ? ' disabled' : ''}${FALAS[k].t.length > 22 || k === 'c5' ? ' class="larga"' : ''}>${FALAS[k].e ? FALAS[k].e + ' ' : ''}${FALAS[k].t}</button>`).join('');
+  d.innerHTML = `<h3>${cj === 'q' ? 'Sua vez: pergunte para a dupla' : cj === 'c' ? 'Vez da dupla: peça uma carta' : 'Falar com a dupla (só na sua vez ou na dela)'}</h3><div>${bt((cj === 'c' ? ['c1', 'c2', 'c3', 'c8', 'c5', 'c4', 'c6', 'c7'] : ['q8', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']), !cj)}</div><h3>Responder</h3><div>${bt(['sim', 'nao'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])}</div>`;
+}
 function falou(l, k) {
   if (!mesa || !mesa.v || mesa.v.fase === 'lobby' || !G.placa) return; const f = FALAS[k], q = rel(l), b = $('b' + q), [x, y] = G.placa[q];
   b.textContent = (f.e ? f.e + ' ' : '') + f.t; b.classList.toggle('p', k[0] === 'p'); b.hidden = true; b.getBoundingClientRect(); b.hidden = false;
   Object.assign(b.style, { left: q === 1 ? 'auto' : (q === 3 ? 10 : x) + 'px', right: q === 1 ? '10px' : 'auto', top: y + (q === 2 ? 28 : q ? -30 : -24) + 'px' });
   clearTimeout(tmBalao[q]); tmBalao[q] = setTimeout(() => b.hidden = true, 3200); $('falado').textContent = `${nomeDe(l)}: ${f.t}`;
-  Som.toca(k[0] === 'p' ? 'provoca' : k === 'sim' ? 'sim' : k === 'nao' ? 'nao2' : 'fala');
-  if (q === 2 && f.ops) { clearTimeout(pergunta?.t); pergunta = { ops: f.ops, t: setTimeout(() => { pergunta = null; desenharResp(); }, 12000) }; } else if (!q && !f.ops && k[0] !== 'p') pergunta = null;
+  Som.toca(k[0] === 'p' ? 'provoca' : k === 'sim' || k === 'beleza' ? 'sim' : ['nao', 'naotem', 'nada'].includes(k) ? 'nao2' : 'fala');
+  Gestos.fala(k, q);
+  if (q === 2 && f.r) { clearTimeout(pergunta?.t); pergunta = { ops: f.r, t: setTimeout(() => { pergunta = null; desenharResp(); }, 12000) }; } else if (!q && !f.r && k[0] !== 'p') pergunta = null;
   desenharResp();
 }
 function desenharResp() {
   const r = $('resp'); r.hidden = !pergunta; if (!pergunta) return; r.style.top = G.maoY - G.ch / 2 - 48 + 'px';
-  r.innerHTML = (pergunta.ops.length > 1 ? pergunta.ops : ['sim', 'nao']).map(k => `<button class="b" data-a="falar" data-k="${k}">${FALAS[k].t}</button>`).join('');
+  r.innerHTML = pergunta.ops.map(k => `<button class="b" data-a="falar" data-k="${k}">${FALAS[k].t}</button>`).join('');
 }
-function calar() { if (pergunta) clearTimeout(pergunta.t); pergunta = null; $('resp').hidden = true; menuFalas(false); for (let i = 0; i < 4; i++) $('b' + i).hidden = true; }
+function calar() { if (pergunta) clearTimeout(pergunta.t); pergunta = null; $('resp').hidden = true; menuFalas(false); for (let i = 0; i < 4; i++) $('b' + i).hidden = true; $('aura').classList.remove('on'); $('gestos').replaceChildren(); }
 
 // ----- cliques -----
 const ACOES = {
   emotes: () => menuFalas($('falas').hidden),
-  falar(b) { const k = b.dataset.k; if (k[0] === 'q' && !podePerguntar()) return; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'); ultFala = Date.now(); mesa.falar(k); },
+  falar(b) { const k = b.dataset.k; if (/^[qc]\d/.test(k) && k[0] !== conjunto()) return; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'); ultFala = Date.now(); mesa.falar(k); },
   treino() { const n = pegarNome(); if (!n) return; fxVisto = 0; mesa = new MesaTreino(n, m => { mesa = m; atualizar(); }); mesa.aoFalar = falou; G2.hp = ''; mesa.v = mesa.h.S; mesa.mao = []; atualizar(); },
   criar: () => online(m => m.criar()), entrar: () => { const c = $('codigo').value.trim(); c.length === 4 ? online(m => m.entrar(c)) : aviso('O código tem 4 letras.'); }, voltar: () => online(m => m.entrar(Loja.d.mesa)),
   ajustes: () => abrir('ajustes'), regras: () => abrir('regras', janela === 'pausa' ? 'pausa' : ''), pausa: () => abrir('pausa'), ultima: () => abrir('ultima'), fechar,

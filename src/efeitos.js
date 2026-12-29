@@ -48,6 +48,7 @@ const Efeitos = (() => {
   // cada efeito: (x, y do centro da mesa, textos) e quanto tempo ocupa a tela
   const FX = {
     bateu: [500, (x, y, t) => { onda(x, y, 130, '#ff5c8f'); faixa('Bateu copas!', t.quem, 'n1', 1300); }],
+    encartar: [150, (x, y) => onda(x, y, 62, '#ffffffcc', 0, 5)],
     cortar: [250, (x, y) => { solta({ tipo: 'risco', x, y, r: -.7, raio: 85, l: 10, cor: '#fff', vida: .32 }); faiscas(x, y, 7, 220, ['#fff', '#bfe0ff']); }],
     cortarAlto: [700, (x, y, t) => { solta({ tipo: 'risco', x, y, r: -.75, raio: 150, l: 20, cor: '#fff', vida: .42 }); solta({ tipo: 'risco', x, y, r: .75, raio: 130, l: 15, cor: '#8fd0ff', vida: .42, t: -.1 }); faiscas(x, y, 24, 430, ['#fff', '#8fd0ff'], .08); tremer(4, 200); faixa(t.carta ? `Cortou com o ${t.carta}!` : 'Cortou!', t.quem, 'n1', 1000); }],
     encarte: [900, (x, y, t) => { onda(x, y, 150, '#ffd24a', 0, 20); onda(x, y, 100, '#fff', .1, 10); naipes(x, y, 14, 380, t.np || 'e', ['#ffd24a', '#fff']); faiscas(x, y, 18, 420, ['#ffd24a', '#fff']); tremer(6, 260); faixa(t.carta ? `Encartou o ${t.carta}!` : 'Encartou!', t.quem, 'n2', 1200); }],
@@ -71,5 +72,5 @@ const Efeitos = (() => {
     setTimeout(proximo, ms);
   }
   addEventListener('resize', () => { if (rodando) medir(); });
-  return { toca, ocupado: () => tocando, limpar() { fila = []; } };
+  return { tremer, onda, solta, calmo, toca, ocupado: () => tocando, limpar() { fila = []; } };
 })();

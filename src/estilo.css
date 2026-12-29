@@ -79,11 +79,15 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .monte{position:absolute;z-index:3;font-weight:800;font-size:14px;transform:translateX(-50%);background:var(--painel);border-radius:9px;padding:2px 9px;pointer-events:none}
 .ultima{position:absolute;z-index:6;right:10px;background:var(--painel);min-height:44px;border-radius:13px;padding:5px 11px;font-size:14px;font-weight:800;line-height:1.15;box-shadow:var(--sombra)}.ultima small{display:block;font-weight:600;color:var(--fraco);font-size:13px}
 .dica{position:absolute;z-index:7;left:50%;transform:translate(-50%,-50%);white-space:nowrap;font-weight:800;font-size:15px;background:var(--botao);color:var(--botaoInk);border-radius:20px;padding:5px 15px}
-.troca{position:absolute;z-index:8;left:10px;min-height:44px;padding:6px 14px;font-size:14px}
+.troca{position:absolute;z-index:8;left:50%;translate:-50% 0;white-space:nowrap}
+/* brilho da vez e gestos */
+#aura{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 38px 2px color-mix(in srgb,var(--botao) 34%,#0000)}#aura.on{opacity:1}
+#sob,#gestos{position:absolute;inset:0;pointer-events:none;overflow:hidden}#sob{z-index:1}#gestos{z-index:12}#sob svg,#gestos svg{position:absolute;left:0;top:0;overflow:visible}
+.emo.chama{background:var(--botao);color:var(--botaoInk);box-shadow:none}
 /* emotes */
 .emo{position:absolute;z-index:9;right:10px;bottom:max(9px,env(safe-area-inset-bottom));min-height:44px;padding:6px 16px;font-size:15px}
 .falas{position:absolute;z-index:21;right:10px;bottom:62px;width:min(350px,calc(100vw - 20px));max-height:calc(100dvh - 76px);overflow-y:auto;background:var(--painel);border-radius:18px;padding:12px;box-shadow:var(--sombra),0 0 0 2px var(--linha);animation:sobe .15s}
-.falas h3{margin:12px 0 7px;font-size:15px}.falas h3:first-child{margin-top:0}.falas div{display:grid;grid-template-columns:1fr 1fr;gap:7px}.falas button{min-height:44px;border-radius:11px;background:var(--painel2);font-weight:700;font-size:15px;line-height:1.15;padding:5px 8px}.falas button:disabled{opacity:.4;cursor:default}
+.falas h3{margin:12px 0 7px;font-size:15px}.falas h3:first-child{margin-top:0}.falas div{display:grid;grid-template-columns:1fr 1fr;gap:7px}.falas button{min-height:44px;border-radius:11px;background:var(--painel2);font-weight:700;font-size:15px;line-height:1.15;padding:5px 8px}.falas .larga{grid-column:1/-1}.falas button:disabled{opacity:.4;cursor:default}
 .balao{position:absolute;z-index:18;pointer-events:none;background:#fff;color:#14172b;font-weight:800;font-size:17px;line-height:1.15;padding:9px 14px;border-radius:17px;box-shadow:0 4px 12px #0006;width:max-content;max-width:190px;animation:balao .25s cubic-bezier(.2,1.6,.4,1)}.balao.p{background:#ffd24a}@keyframes balao{from{scale:.4;opacity:0}}
 .b0{transform:translate(-50%,-100%)}.b1{transform:translateY(-100%);border-bottom-right-radius:3px}.b2{transform:translateX(-50%)}.b3{transform:translateY(-100%);border-bottom-left-radius:3px}
 .paisagem .falas{width:min(640px,calc(100vw - 20px))}.paisagem .falas div{grid-template-columns:repeat(4,1fr)}.b1,.b3{max-width:min(190px,43vw)}

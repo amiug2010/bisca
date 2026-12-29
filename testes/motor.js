@@ -1,5 +1,5 @@
 const M=require('../src/motor.js'),A=require('assert');
-const base=o=>{const S=M.novaPartida({});M.baterCopas(S,S.cortador);S.trunfo='p';M.distribuir(S);Object.assign(S,o);return S};
+const base=o=>{const S=M.novaPartida({});M.baterCopas(S,S.cortador);S.trunfo='p';M.distribuir(S);M.fecharTroca(S);Object.assign(S,o);return S};
 let S;
 // cortes
 for(const [c,t,inv] of [['7p','e',1],['Ae','p',1],['7c','o',1],['Ao','c',1],['Kp','p',0]]){S=M.novaPartida();const i=S.monte.indexOf(c);[S.monte[20],S.monte[i]]=[S.monte[i],S.monte[20]];A(M.cortarBaralho(S,S.cortador,20));A.equal(S.trunfo,t);A.equal(S.inverteu,!!inv);A.equal(S.monte[39],c);A.equal(new Set(S.monte).size,40)}
@@ -17,6 +17,7 @@ joga('p',[['7p','3c'],['2o'],['Ap'],['4o']],['7p','2o','Ap']);A.equal(k(),'encar
 joga('p',[['Kc'],['2p']],['Kc','2p']);A.equal(k(),'cortar');
 joga('p',[['Kc'],['7p']],['Kc','7p']);A.equal(k(),'cortarAlto');
 joga('p',[['Kc'],['7c']],['Kc','7c']);A.equal(k(),'encarte');
+joga('p',[['3c'],['Kc']],['3c','Kc']);A.equal(k(),'encartar');
 joga('p',[['Kc'],['3c']],['Kc','3c']);A.equal(k(),'carta');
 joga('p',[['3o'],['4o'],['7p','3c'],['Ap','4o']],['3o','4o','7p','Ap']);A.equal(k(),'rele');A.deepEqual(S.placar,[0,1]); // 7 no meio: relé simples
 const fecha=(a,b,ac)=>{S=base({trunfo:'p',rodada:9,monte:[],pontos:[a,b],acumula:ac,mesa:[{l:0,c:'3o'},{l:1,c:'2o'},{l:2,c:'2c'},{l:3,c:'3c'}],vez:null,fase:'fimVaza',maos:[[],[],[],[]]});M.recolher(S);return S};
@@ -32,15 +33,16 @@ S.maos[0]=['7p','Ap'];A.deepEqual(M.permitidas(S,0),['7p']);
 S.maos[0]=['7p'];S.rodada=9;A.deepEqual(M.permitidas(S,0),['7p']);
 S.rodada=2;S.maos[0]=['Ap','2c'];S.op.asPreso=false;A.equal(M.permitidas(S,0).length,2);
 // milhares de partidas só com robôs
-const cont={};let conf=0,mãos=0,capotes=0;
+const cont={};let trocas=0,conf=0,mãos=0,capotes=0;
 for(let g=0;g<4000;g++){S=M.novaPartida({asPreso:g%2===0,trocaDois:g%3===0,copasVitoria:g%5===0});let n=0;
  while(S.fase!=='fimPartida'){A(n++<5000);
   if(S.fase==='corte'){mãos++;Math.random()<.2?M.baterCopas(S,S.cortador):M.cortarBaralho(S,S.cortador,1+Math.random()*39)}
   else if(S.fase==='virada')M.distribuir(S);
-  else if(S.fase==='jogo'){A(M.permitidas(S,S.vez).length,'sem jogada');if(M.podeTrocar(S,S.vez))A(M.trocarDois(S,S.vez));
+  else if(S.fase==='troca')M.fecharTroca(S);
+  else if(S.fase==='jogo'){A(M.permitidas(S,S.vez).length,'sem jogada');A(!M.podeTrocar(S,S.vez));
    const todas=[...S.monte,...S.maos.flat(),...S.saiu];A.equal(todas.length,40,'faltou ou sobrou carta');A.equal(new Set(todas).size,40,'carta repetida');conf++;if(S.rodada<8&&!S.mesa.length)A(S.maos.every(m=>m.length===3));
    A(M.jogar(S,S.vez,g%200?M.instinto(S,S.vez):M.robo(S,S.vez,5,12)))}
   else if(S.fase==='fimVaza'){const topo=S.monte.slice(0,4),g0=M.vencendo(S).l;M.recolher(S);if(topo.length&&S.fase==='jogo')topo.forEach((c,i)=>A.equal(S.maos[(g0+i)%4].at(-1),c,'ordem da compra'));A(S.fase!=='jogo'||S.vez===g0)}
-  else if(S.fase==='fimMao'){A.equal(S.pontos[0]+S.pontos[1],120);if(S.resumo.capote)capotes++;const u=S.ultima.l;M.novaMao(S);A.equal(S.primeiro,u);M.cortarBaralho(S,S.cortador,20);const m0=[...S.monte];M.distribuir(S);A.equal(S.vez,u);for(let i=0;i<12;i++)A.equal(S.maos[(u+i)%4][i/4|0],m0[i],'ordem da entrega')}
+  else if(S.fase==='fimMao'){A.equal(S.pontos[0]+S.pontos[1],120);if(S.resumo.capote)capotes++;const u=S.ultima.l;M.novaMao(S);A.equal(S.primeiro,u);M.cortarBaralho(S,S.cortador,20);const m0=[...S.monte];M.distribuir(S);if(S.fase==='troca'){A.equal(S.vez,null);const h=[0,1,2,3].filter(l=>M.podeTrocar(S,l));A(h.length<2);if(h.length&&g%2){trocas++;const vira=S.vira;for(let l=0;l<4;l++)if(l!==h[0])A(!M.trocarDois(S,l));A(M.trocarDois(S,h[0]));A(S.maos[h[0]].includes(vira));A.equal(S.monte.at(-1),'2'+S.trunfo);continue}M.fecharTroca(S)}A.equal(S.vez,u);for(let i=0;i<12;i++)A.equal(S.maos[(u+i)%4][i/4|0],m0[i],'ordem da entrega')}
   for(const f of S.fx.l)if(S.fx.id!==S._u)cont[f.k]=(cont[f.k]||0)+1;S._u=S.fx.id}}
-console.log('ok',{conf,mãos,capotes},cont);
+console.log('ok',{conf,trocas,mãos,capotes},cont);

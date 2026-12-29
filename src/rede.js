@@ -2,14 +2,24 @@
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
 const VEZ = 15000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 150, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
   p1: { t: 'Chora!', e: '😂' }, p2: { t: 'Tá com medo?', e: '😏' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p5: { t: 'Olha o relé!', e: '👀' }, p6: { t: 'Senta e aprende', e: '😎' }, p7: { t: 'Cara de gato vem aí', e: '🐱' }, p8: { t: 'Joga logo!', e: '⏰' },
-  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, lixo: { t: 'Lixo' },
-  q1: { t: 'Corte?', ops: ['corte'] }, q2: { t: 'Bisca?', ops: ['bisca'] }, q3: { t: 'Lixo?', ops: ['lixo'] }, q4: { t: 'Corte ou lixo?', ops: ['corte', 'lixo'] }, q5: { t: 'Corte ou bisca?', ops: ['corte', 'bisca'] }, q6: { t: 'Bisca ou lixo?', ops: ['bisca', 'lixo'] }, q7: { t: 'Corte, bisca ou lixo?', ops: ['corte', 'bisca', 'lixo'] }, q8: { t: 'E aí?', ops: ['corte', 'bisca', 'lixo'] },
+  // perguntas, na minha vez: r são as respostas que aparecem para a dupla; q, os tipos de carta
+  q8: { t: 'E aí?', r: ['corta', 'enche', 'deixa'] },
+  q1: { t: 'Corte?', q: ['corte'], r: ['sim', 'nao'] }, q2: { t: 'Bisca?', q: ['bisca'], r: ['sim', 'nao'] }, q3: { t: 'Lixo?', q: ['lixo'], r: ['sim', 'nao'] },
+  q4: { t: 'Corte ou lixo?', q: ['corte', 'lixo'], r: ['corte', 'lixo', 'nada'] }, q5: { t: 'Corte ou bisca?', q: ['corte', 'bisca'], r: ['corte', 'bisca', 'nada'] }, q6: { t: 'Bisca ou lixo?', q: ['bisca', 'lixo'], r: ['bisca', 'lixo', 'nada'] }, q7: { t: 'Corte, bisca ou lixo?', q: ['corte', 'bisca', 'lixo'], r: ['corte', 'bisca', 'lixo'] },
+  // pedidos, na vez da dupla
+  c8: { t: 'E aí?', r: ['corte', 'bisca', 'lixo'] },
+  c1: { t: 'Corta', c: ['corte'] }, c2: { t: 'Enche', c: ['bisca'] }, c3: { t: 'Deixa ir embora', c: ['lixo'] },
+  c4: { t: 'Corta ou deixa ir embora', c: ['corte', 'lixo'] }, c5: { t: 'Corta ou enche', c: ['corte', 'bisca'] }, c6: { t: 'Enche ou deixa ir embora', c: ['bisca', 'lixo'] }, c7: { t: 'Corta, enche ou deixa ir embora', c: ['corte', 'bisca', 'lixo'] },
+  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Figura' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
+  corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }, beleza: { t: 'Beleza' }, naotem: { t: 'Não tenho' },
 };
+for (const k in FALAS) if (FALAS[k].c) FALAS[k].r = ['beleza', 'naotem'];
+const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
@@ -27,7 +37,9 @@ class Anfitriao {
   marcarPrazo() {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
-    S.fim = j && !j.robo ? Relogio.agora() + VEZ + (S.fase === 'jogo' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0) : null;
+    S.dura = S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
+    S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
   }
   sentar(uid, nome) {                                   // chegou alguém
     const L = this.S.lugares, i = this.lugarDe(uid);
@@ -59,19 +71,47 @@ class Anfitriao {
     if (ok) { if (['lugar', 'op'].includes(a.t)) S.seq++; this.publicar(); }
     return ok;
   }
-  // robô responde ao parceiro e, às vezes, devolve provocação
-  ouviu(l, k, dizer) {
-    const S = this.S, f = FALAS[k], robo = x => S.lugares[x] && S.lugares[x].robo; if (!f || !S.maos || !S.lugares[l] || robo(l)) return;
-    const diz = (x, r, ms) => setTimeout(() => { if (!this.parado) dizer(x, r); }, ms);
-    if (k[0] === 'p') { const r = [(l + 1) % 4, (l + 3) % 4].filter(robo); if (r.length && Math.random() < .5) diz(r[Math.random() * r.length | 0], 'p' + (1 + Math.random() * 8 | 0), 1200); return; }
-    const p = (l + 2) % 4; if (!f.ops || !(robo(p) || !this.conectado(S.lugares[p].uid)) || S.fase !== 'jogo') return;
-    const tipo = c => Motor.np(c) === S.trunfo ? 'corte' : c[0] === '7' ? 'bisca' : Motor.pts(c) ? '' : 'lixo';
-    const dele = S.vez === p; if (dele) this.plano = { seq: S.seq, c: Motor.robo(S, p) };
-    const tem = o => (dele ? [this.plano.c] : S.maos[p]).some(c => tipo(c) === o), r = f.ops.find(tem);
-    diz(p, f.ops.length === 1 ? (r ? 'sim' : 'nao') : r || 'nao', 700);
-    if (dele && !this.pausado) { clearTimeout(this.t); this.t = setTimeout(() => { this.jogarRobo(p); this.publicar(); }, 2000); }
+  // ----- robôs conversando -----
+  ehRobo(l) { const x = this.S.lugares[l]; return !!x && (!!x.robo || !this.conectado(x.uid)); }
+  // robô cuja dupla é uma pessoa presente: espera o pedido dela antes de jogar
+  esperaDupla(l) { return this.ehRobo(l) && !this.ehRobo((l + 2) % 4) && Motor.permitidas(this.S, l).length > 1; }
+  diz(l, k, ms = 0) { setTimeout(() => { if (!this.parado && !this.pausado && this.S.maos && this.dizer) this.dizer(l, k); }, ms); }
+  provocar(l, ms) {
+    const S = this.S, d = l % 2, op = ['p1', 'p2', 'p3', 'p6']; if (S.placar[1 - d] === 0 && S.placar[d] > 1) op.push('p7', 'p7'); if (!S.seteSaiu) op.push('p5');
+    this.diz(l, op[Math.random() * op.length | 0], ms);
   }
-  jogarRobo(l) { const S = this.S, c = this.plano && this.plano.seq === S.seq ? this.plano.c : Motor.robo(S, l); this.plano = null; Motor.jogar(S, l, c); }
+  jogarLogo(ms) { this.S.fim = Relogio.agora() + ms; this.dirigir(); }
+  // alguém falou (só pessoas chegam aqui)
+  ouviu(l, k) {
+    const S = this.S, f = FALAS[k], p = (l + 2) % 4; if (!f || !S.maos || !S.lugares[l] || S.lugares[l].robo) return;
+    if (k[0] === 'p') {
+      if (k === 'p8' && S.fase === 'jogo' && S.vez === p && this.ehRobo(p)) return this.jogarLogo(300);
+      const r = [(l + 1) % 4, (l + 3) % 4].filter(x => this.ehRobo(x)); if (r.length && Math.random() < .5) this.provocar(r[Math.random() * r.length | 0], 1200); return;
+    }
+    if (S.fase !== 'jogo' || !this.ehRobo(p)) return;
+    const dele = S.vez === p;
+    if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
+      const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
+      if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
+      this.diz(p, cartas.length ? 'beleza' : 'naotem', 650); this.jogarLogo(1900);
+    } else if (k === 'c8' && dele) { const c = Motor.robo(S, p); this.ordem = { ch: S.chPrazo, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 650); this.jogarLogo(2200); }
+    else if (k === 'q8' && S.vez === l) this.diz(p, MANDA[Motor.conselho(S, p)], 700);
+    else if (f.q) this.diz(p, this.responder(p, f), 700);
+  }
+  responder(p, f) { const t = f.q.find(t => this.S.maos[p].some(c => Motor.tipo(this.S, c) === t)); return f.q.length === 1 ? (t ? 'sim' : 'nao') : t || 'nada'; }
+  // dois robôs em dupla combinando a jogada de l; devolve quanto tempo a conversa leva
+  papo(l, at) {
+    const S = this.S, p = (l + 2) % 4, r = Math.random(), quer = Motor.conselho(S, p, 50), cartas = Motor.doTipo(S, l, quer);
+    if (r < .4) { this.diz(l, 'q8', at + 300); this.diz(p, MANDA[quer], at + 1500); }
+    else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); this.diz(l, cartas.length ? 'beleza' : 'naotem', at + 1600); }
+    else { const k = ['q1', 'q2', 'q5'][Math.random() * 3 | 0]; this.diz(l, k, at + 300); this.diz(p, this.responder(p, FALAS[k]), at + 1500); return 2900; }
+    if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
+    return 2900;
+  }
+  jogarRobo(l) {
+    const S = this.S, o = this.ordem && this.ordem.ch === S.chPrazo ? this.ordem.cartas.filter(c => !Motor.trava(S, l, c) && S.maos[l].includes(c)) : null; this.ordem = null;
+    Motor.jogar(S, l, Motor.robo(S, l, 90, 260, o));
+  }
   cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
   comecar() {
     const L = this.S.lugares, fx = this.S.fx ? this.S.fx.id : 0, seq = this.S.seq;
@@ -81,15 +121,27 @@ class Anfitriao {
   }
   dirigir() {
     clearTimeout(this.t); if (this.parado || this.pausado) return;
-    const S = this.S; let ms = null, faz = null, extra = 0;
+    const S = this.S; let ms = null, faz = null, extra = 0; const novoFx = S.fx && S.fx.id !== this.fxVisto;
     if (S.fx && S.fx.id !== this.fxVisto) { this.fxVisto = S.fx.id; extra = Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)); }
     const vezDe = this.deQuem();
     const j = vezDe != null && S.lugares[vezDe];
     const aqui = j && !j.robo && this.conectado(j.uid);    // pessoa presente: joga no tempo dela
-    const espera = !j ? 0 : aqui ? Math.max(200, S.fim - Relogio.agora() + 500) : j.robo ? 750 + Math.random() * 650 : 5000;
+    let espera = !j ? 0 : aqui ? Math.max(200, S.fim - Relogio.agora() + 500) : j.robo ? 750 + Math.random() * 650 : 5000;
     if (aqui) extra = 0;
+    else if (j && S.fase === 'jogo') {
+      if (S.fim && S.dura === 7000) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
+      else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
+        if (this.papoCh !== S.chPrazo) { this.papoCh = S.chPrazo; this.papoAte = Math.random() < .3 ? Relogio.agora() + extra + this.papo(vezDe, extra) : 0; }
+        if (this.papoAte) { espera = Math.max(400, this.papoAte - Relogio.agora()); extra = 0; }
+      }
+    }
+    if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ rele: .6, releFundo: .7, releCopas: .7, releFundoCopas: .8, rodou: .5, cortarAlto: .18, encarte: .15 }[f.k] || 0)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
     if (S.fase === 'corte') { { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
     else if (S.fase === 'virada') { ms = S.inverteu ? 4300 : 2900; faz = () => Motor.distribuir(S); }
+    else if (S.fase === 'troca') {                    // janela para trocar o 2, antes da primeira carta
+      const r = [0, 1, 2, 3].find(l => this.ehRobo(l) && Motor.podeTrocar(S, l)); extra = 0;
+      ms = Math.max(100, S.fim - Relogio.agora() - (r != null ? 1200 + Math.random() * 1500 : 0)); faz = () => r != null ? Motor.trocarDois(S, r) : Motor.fecharTroca(S);
+    }
     else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }
     else if (S.fase === 'fimVaza') { ms = 1500; faz = () => Motor.recolher(S); }
     else if (S.fase === 'fimMao' && !this.solo) { ms = 9000; faz = () => Motor.novaMao(S); }
@@ -103,13 +155,13 @@ class MesaTreino {
     this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
     const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
     this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.mao = s.maos ? [...s.maos[this.h.lugarDe('eu')]] : []; aoMudar(this); } });
-    this.h.chefe = 'eu';
+    this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k);
   }
   get chefe() { return true; }
   iniciar() { this.h.comecar(); }
   enviar(a) { return this.h.acao('eu', { ...a, seq: this.v.seq }); }
   pausar(p) { this.h.pausar(p); }
-  falar(k) { const l = this.h.lugarDe('eu'); this.aoFalar(l, k); this.h.ouviu(l, k, (x, r) => this.aoFalar(x, r)); }
+  falar(k) { const l = this.h.lugarDe('eu'); this.aoFalar(l, k); this.h.ouviu(l, k); }
   sair() { this.h.parar(); }
 }
 Motor.visao2 = S => S.fase === 'lobby' ? S : Motor.visao(S);
@@ -189,7 +241,7 @@ class MesaOnline {
         const t = s.val() || {}, novo = !this.falasVistas; this.falasVistas ||= {};
         for (const u in t) { let f; try { f = JSON.parse(t[u]); } catch { continue; } if (this.falasVistas[u] === f.id) continue; this.falasVistas[u] = f.id; if (novo || !this.v || !Object.hasOwn(FALAS, f.k)) continue;
           const l = /^robo[0-3]$/.test(u) ? +u[4] : this.v.lugares.findIndex(x => x && x.uid === u); if (l < 0) continue;
-          this.aoFalar(l, f.k); if (this.h && u.slice(0, 4) !== 'robo') this.h.ouviu(l, f.k, (x, r) => this.falar(r, 'robo' + x)); }
+          this.aoFalar(l, f.k); if (this.h && u.slice(0, 4) !== 'robo') this.h.ouviu(l, f.k); }
       }, erro),
       onValue(this.r('maos/' + this.uid), s => { this.novaMao = json(s); this.juntar(); }, erro));
   }
@@ -207,7 +259,7 @@ class MesaOnline {
     if (this.h) this.h.parar();
     this.host = this.uid; if (S.fim) S.fim = Math.max(S.fim, Relogio.agora() + 6000);
     this.h = new Anfitriao({ S, conectado: u => !!(this.jog[u] && this.jog[u].on), mudou: s => this.gravar(s) });
-    this.h.chefe = this.uid;
+    this.h.chefe = this.uid; this.h.dizer = (l, k) => this.falar(k, 'robo' + l);
     if (novo) this.h.sentar(this.uid, this.nome);
     const vistos = {}; let primeira = true;
     const parar = Fire.D.onValue(this.r('acoes'), s => {

@@ -15,10 +15,9 @@ const FALAS = {
   c8: { t: 'E aí?', r: ['corte', 'bisca', 'lixo'] },
   c1: { t: 'Corta', c: ['corte'] }, c2: { t: 'Enche', c: ['bisca'] }, c3: { t: 'Deixa ir embora', c: ['lixo'] },
   c4: { t: 'Corta ou deixa ir embora', c: ['corte', 'lixo'] }, c5: { t: 'Corta ou enche', c: ['corte', 'bisca'] }, c6: { t: 'Enche ou deixa ir embora', c: ['bisca', 'lixo'] }, c7: { t: 'Corta, enche ou deixa ir embora', c: ['corte', 'bisca', 'lixo'] },
-  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Figura' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
-  corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }, beleza: { t: 'Beleza' }, naotem: { t: 'Não tenho' },
+  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Figura' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
+  corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }
 };
-for (const k in FALAS) if (FALAS[k].c) FALAS[k].r = ['beleza', 'naotem'];
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
@@ -66,6 +65,7 @@ class Anfitriao {
       case 'corte': ok = Motor.cortarBaralho(S, l, a.pos); break;
       case 'jogar': ok = a.seq === S.seq && Motor.jogar(S, l, String(a.c)); break;
       case 'troca': ok = a.seq === S.seq && Motor.trocarDois(S, l); break;
+      case 'sinal': return this.sinal(l, a.k);
       case 'seguir': if (this.solo && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
     if (ok) { if (['lugar', 'op'].includes(a.t)) S.seq++; this.publicar(); }
@@ -93,7 +93,7 @@ class Anfitriao {
     if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
       const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
-      this.diz(p, cartas.length ? 'beleza' : 'naotem', 650); this.jogarLogo(1900);
+      this.jogarLogo(1300);
     } else if (k === 'c8' && dele) { const c = Motor.robo(S, p); this.ordem = { ch: S.chPrazo, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 650); this.jogarLogo(2200); }
     else if (k === 'q8' && S.vez === l) this.diz(p, MANDA[Motor.conselho(S, p)], 700);
     else if (f.q) this.diz(p, this.responder(p, f), 700);
@@ -103,10 +103,16 @@ class Anfitriao {
   papo(l, at) {
     const S = this.S, p = (l + 2) % 4, r = Math.random(), quer = Motor.conselho(S, p, 50), cartas = Motor.doTipo(S, l, quer);
     if (r < .4) { this.diz(l, 'q8', at + 300); this.diz(p, MANDA[quer], at + 1500); }
-    else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); this.diz(l, cartas.length ? 'beleza' : 'naotem', at + 1600); }
+    else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 1900; }
     else { const k = ['q1', 'q2', 'q5'][Math.random() * 3 | 0]; this.diz(l, k, at + 300); this.diz(p, this.responder(p, FALAS[k]), at + 1500); return 2900; }
     if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
     return 2900;
+  }
+  // "ás" e "sete" de trunfo: só quem tem a carta fala; 6 em cada 10 vezes a mesa toda escuta, nas outras é cochicho
+  sinal(l, k) {
+    const S = this.S, c = (k === 'as' ? 'A' : '7') + S.trunfo; if (!S.maos || !S.trunfo || !['as', 'sete'].includes(k) || !S.maos[l].includes(c)) return false;
+    const pub = crypto.getRandomValues(new Uint32Array(1))[0] % 10 < 6; S.avisos = (S.avisos || []).filter(a => a.c !== c || a.pub).concat({ l, c, pub });
+    if (pub) this.dizer(l, k); else this.cochichar(l, k); return true;
   }
   jogarRobo(l) {
     const S = this.S, o = this.ordem && this.ordem.ch === S.chPrazo ? this.ordem.cartas.filter(c => !Motor.trava(S, l, c) && S.maos[l].includes(c)) : null; this.ordem = null;
@@ -131,9 +137,14 @@ class Anfitriao {
     else if (j && S.fase === 'jogo') {
       if (S.fim && S.dura === 7000) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
-        if (this.papoCh !== S.chPrazo) { this.papoCh = S.chPrazo; this.papoAte = Math.random() < .3 ? Relogio.agora() + extra + this.papo(vezDe, extra) : 0; }
+        if (this.papoCh !== S.chPrazo) { this.papoCh = S.chPrazo; this.papoAte = Math.random() < .55 && !Motor.obvio(S, vezDe) ? Relogio.agora() + extra + this.papo(vezDe, extra) : 0; }
         if (this.papoAte) { espera = Math.max(400, this.papoAte - Relogio.agora()); extra = 0; }
       }
+    }
+    // robô com o ás ou o sete de trunfo às vezes avisa a dupla
+    if (j && S.fase === 'jogo' && this.ehRobo(vezDe) && this.avisoCh !== S.chPrazo) {
+      this.avisoCh = S.chPrazo; const k = S.maos[vezDe].includes('7' + S.trunfo) ? 'sete' : S.maos[vezDe].includes('A' + S.trunfo) ? 'as' : '';
+      if (k && !(S.avisos || []).some(a => a.l === vezDe && a.c === (k === 'as' ? 'A' : '7') + S.trunfo) && !this.papoAte && Math.random() < .22) setTimeout(() => { if (!this.parado && !this.pausado) this.sinal(vezDe, k); }, extra + 300);
     }
     if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ rele: .6, releFundo: .7, releCopas: .7, releFundoCopas: .8, rodou: .5, cortarAlto: .18, encarte: .15 }[f.k] || 0)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
     if (S.fase === 'corte') { { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
@@ -155,7 +166,7 @@ class MesaTreino {
     this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
     const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
     this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.mao = s.maos ? [...s.maos[this.h.lugarDe('eu')]] : []; aoMudar(this); } });
-    this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k);
+    this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k); this.h.cochichar = (l, k) => { if (l % 2 === this.h.lugarDe('eu') % 2) this.aoFalar(l, k, true); };
   }
   get chefe() { return true; }
   iniciar() { this.h.comecar(); }
@@ -243,7 +254,10 @@ class MesaOnline {
           const l = /^robo[0-3]$/.test(u) ? +u[4] : this.v.lugares.findIndex(x => x && x.uid === u); if (l < 0) continue;
           this.aoFalar(l, f.k); if (this.h && u.slice(0, 4) !== 'robo') this.h.ouviu(l, f.k); }
       }, erro),
-      onValue(this.r('maos/' + this.uid), s => { this.novaMao = json(s); this.juntar(); }, erro));
+      onValue(this.r('maos/' + this.uid), s => {
+        const m = this.novaMao = json(s), co = m && m.co; if (co && co.id !== this.cochVisto) { this.cochVisto = co.id; if (this.jaTeve && FALAS[co.k]) setTimeout(() => this.aoFalar(co.l, co.k, true), 30); }
+        this.jaTeve = true; this.juntar();
+      }, erro));
   }
   // só mostra quando a mesa e a mão são do mesmo instante
   juntar() {
@@ -260,6 +274,7 @@ class MesaOnline {
     this.host = this.uid; if (S.fim) S.fim = Math.max(S.fim, Relogio.agora() + 6000);
     this.h = new Anfitriao({ S, conectado: u => !!(this.jog[u] && this.jog[u].on), mudou: s => this.gravar(s) });
     this.h.chefe = this.uid; this.h.dizer = (l, k) => this.falar(k, 'robo' + l);
+    this.h.cochichar = (l, k) => { this.coch = { l, k, id: Math.random().toString(36).slice(2, 8) }; this.gravar(this.h.S); };   // vai junto com as cartas, que só o dono lê
     if (novo) this.h.sentar(this.uid, this.nome);
     const vistos = {}; let primeira = true;
     const parar = Fire.D.onValue(this.r('acoes'), s => {
@@ -274,7 +289,7 @@ class MesaOnline {
   gravar(S) {
     if (!this.h && this.v) return;
     const v = Motor.visao2(S), u = { pub: null, segredo: JSON.stringify(S) };
-    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i] }); }); }
+    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i], ...(this.coch && this.coch.l % 2 === i % 2 ? { co: this.coch } : {}) }); }); }
     u.pub = JSON.stringify(v);
     Fire.D.update(this.r(), u).catch(e => console.warn('gravar', e.message));
   }

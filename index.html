@@ -102,7 +102,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .emo{position:absolute;z-index:9;right:10px;bottom:max(9px,env(safe-area-inset-bottom));min-height:44px;padding:6px 16px;font-size:15px}
 .falas{position:absolute;z-index:21;right:10px;bottom:62px;width:min(350px,calc(100vw - 20px));max-height:calc(100dvh - 76px);overflow-y:auto;background:var(--painel);border-radius:18px;padding:12px;box-shadow:var(--sombra),0 0 0 2px var(--linha);animation:sobe .15s}
 .falas h3{margin:12px 0 7px;font-size:15px}.falas h3:first-child{margin-top:0}.falas div{display:grid;grid-template-columns:1fr 1fr;gap:7px}.falas button{min-height:44px;border-radius:11px;background:var(--painel2);font-weight:700;font-size:15px;line-height:1.15;padding:5px 8px}.falas .larga{grid-column:1/-1}.falas button:disabled{opacity:.4;cursor:default}
-.balao{position:absolute;z-index:18;pointer-events:none;background:#fff;color:#14172b;font-weight:800;font-size:17px;line-height:1.15;padding:9px 14px;border-radius:17px;box-shadow:0 4px 12px #0006;width:max-content;max-width:190px;animation:balao .25s cubic-bezier(.2,1.6,.4,1)}.balao.p{background:#ffd24a}@keyframes balao{from{scale:.4;opacity:0}}
+.balao{position:absolute;z-index:18;pointer-events:none;background:#fff;color:#14172b;font-weight:800;font-size:17px;line-height:1.15;padding:9px 14px;border-radius:17px;box-shadow:0 4px 12px #0006;width:max-content;max-width:190px;animation:balao .25s cubic-bezier(.2,1.6,.4,1)}.balao.p{background:#ffd24a}.balao.coch{background:#2b2f4a;color:#dfe5ff;font-style:italic;font-weight:600;font-size:15px;outline:2px dashed #8f9cd0}@keyframes balao{from{scale:.4;opacity:0}}
 .b0{transform:translate(-50%,-100%)}.b1{transform:translateY(-100%);border-bottom-right-radius:3px}.b2{transform:translateX(-50%)}.b3{transform:translateY(-100%);border-bottom-left-radius:3px}
 .paisagem .falas{width:min(640px,calc(100vw - 20px))}.paisagem .falas div{grid-template-columns:repeat(4,1fr)}.b1,.b3{max-width:min(190px,43vw)}
 .resp{position:absolute;z-index:13;left:50%;transform:translate(-50%,-100%);display:flex;gap:7px;background:var(--painel);border-radius:16px;padding:7px;box-shadow:var(--sombra)}.resp .b{min-height:44px;padding:6px 15px;white-space:nowrap}
@@ -192,7 +192,7 @@ const Motor = (() => {
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
       monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, inverteu: false, bateu: false,
-      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [],
+      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], avisos: [],
     });
     efeitos(S, []);
   }
@@ -341,7 +341,7 @@ const Motor = (() => {
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
   function visao(S) {
-    const { monte, maos, pontos, ...r } = S;
+    const { monte, maos, pontos, avisos, ...r } = S;
     const acabou = S.fase === 'fimMao' || S.fase === 'fimPartida';
     return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null };
   }
@@ -379,12 +379,17 @@ const Motor = (() => {
   // Jogada pensada: lembra o que já saiu, imagina muitas distribuições possíveis das cartas
   // que não viu, joga cada uma até o fim e escolhe a carta que mais rende. Não espia a mão de ninguém.
   function mundos(S, eu, ms, maximo, faz) {
-    const vi = new Set([...S.saiu, ...S.maos[eu]]), fixo = S.trocou && S.trocou.l !== eu && !vi.has(S.trocou.c) ? S.trocou : null;
-    if (S.vira) vi.add(S.vira); if (fixo) vi.add(fixo.c);                       // todo mundo viu quem pegou a virada
+    const vi = new Set([...S.saiu, ...S.maos[eu]]), fixos = [];
+    // o que todo mundo viu (quem pegou a virada) e os avisos de "ás" e "sete" que eu pude ouvir
+    for (const a of [S.trocou, ...(S.avisos || []).filter(a => a.pub || dupla(a.l) === dupla(eu))]) if (a && a.l !== eu && !vi.has(a.c) && !fixos.some(f => f.c === a.c)) fixos.push(a);
+    if (S.vira) vi.add(S.vira); fixos.forEach(f => vi.add(f.c));
     const ocultas = NAIPES.flatMap(n => FORCA.map(v => v + n)).filter(c => !vi.has(c)), t0 = Date.now();
     for (let k = 0; k < maximo && (k < 12 || Date.now() - t0 < ms); k++) {
       for (let i = ocultas.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ocultas[i], ocultas[j]] = [ocultas[j], ocultas[i]]; }
-      let q = 0; const maos = S.maos.map((m, i) => i === eu ? m : fixo && fixo.l === i ? [fixo.c, ...ocultas.slice(q, q += m.length - 1)] : ocultas.slice(q, q += m.length));
+      let q = 0; const maos = S.maos.map((m, i) => {
+        if (i === eu) return m; const f = fixos.filter(f => f.l === i).map(f => f.c).slice(0, m.length);
+        return f.concat(ocultas.slice(q, q += m.length - f.length));
+      });
       const monte = ocultas.slice(q); if (S.vira && S.monte.length) monte.push(S.vira);
       faz({ ...S, maos, monte });
     }
@@ -396,8 +401,14 @@ const Motor = (() => {
     while (T.fase === 'jogo' || T.fase === 'fimVaza') T.fase === 'jogo' ? jogar(T, T.vez, instinto(T, T.vez, PESOS, 1.5)) : recolher(T);
     return T.placar[meu] - T.placar[1 - meu] + (T.fase === 'fimPartida' ? (T.campeao === meu ? 1.5 : -1.5) : 0) + (T.pontos[meu] - T.pontos[1 - meu]) / 150;
   }
+  // corte que não toma a rodada é corte jogado fora: só sai se a alternativa for entregar bisca para o rival
+  function sensatas(S, l) {
+    const ok = permitidas(S, l), v = vencendo(S), outras = ok.filter(c => !ehTrunfo(S, c)); if (!v || !outras.length) return ok;
+    const meu = dupla(v.l) === dupla(l); if (!meu && !outras.some(c => pts(c) < 10)) return ok;
+    return ok.filter(c => !ehTrunfo(S, c) || (ganha(S, c, v.c) && !(meu && S.mesa.length === 3)));
+  }
   function robo(S, l, ms = 90, maximo = 260, so) {
-    const ok = so && so.length ? so : permitidas(S, l); if (ok.length < 2) return ok[0];
+    const ok = so && so.length ? so : sensatas(S, l); if (ok.length < 2) return ok[0];
     const soma = ok.map(() => 0);
     mundos(S, l, ms, maximo, W => ok.forEach((c, i) => { soma[i] += rende(W, l, c); }));
     return ok[soma.indexOf(Math.max(...soma))];
@@ -406,7 +417,7 @@ const Motor = (() => {
   const tipo = (S, c) => ehTrunfo(S, c) ? 'corte' : alto(c) ? 'bisca' : pts(c) ? 'figura' : 'lixo';
   // cartas de l que atendem a um pedido: cortar, encher (dar pontos) ou deixar ir embora (carta sem valor)
   function doTipo(S, l, t) {
-    const ok = permitidas(S, l); if (t === 'corte') return ok.filter(c => ehTrunfo(S, c));
+    const ok = permitidas(S, l); if (t === 'corte') return sensatas(S, l).filter(c => ehTrunfo(S, c) && (!S.mesa.length || ganha(S, c, vencendo(S).c)));
     const f = ok.filter(c => !ehTrunfo(S, c)), v = f.map(pts);
     return t === 'bisca' ? f.filter(c => pts(c) && pts(c) === Math.max(...v)) : f.filter(c => pts(c) === Math.min(...v) && pts(c) < 10);
   }
@@ -414,13 +425,26 @@ const Motor = (() => {
   function conselho(S, p, ms = 90) {
     const l = S.vez, s = { corte: 0, bisca: 0, lixo: 0 }, n = { corte: 0, bisca: 0, lixo: 0 };
     mundos(S, p, ms, 160, W => {
-      const ok = permitidas(W, l), r = ok.map(c => rende(W, l, c)), media = r.reduce((a, b) => a + b, 0) / r.length;
+      const ok = sensatas(W, l), r = ok.map(c => rende(W, l, c)), media = r.reduce((a, b) => a + b, 0) / r.length;
       ok.forEach((c, i) => { const t = ehTrunfo(S, c) ? 'corte' : pts(c) ? 'bisca' : 'lixo'; s[t] += r[i] - media; n[t]++; });
     });
     return Object.keys(s).filter(t => n[t]).sort((a, b) => s[b] / n[b] - s[a] / n[a])[0] || 'lixo';
   }
+  const grupo = (S, c) => ehTrunfo(S, c) ? 'corte' : alto(c) ? 'bisca' : 'lixo';
+  // a jogada de l salta aos olhos? então não há o que perguntar nem pedir
+  function obvio(S, l) {
+    const ok = sensatas(S, l), v = vencendo(S); if (new Set(ok.map(c => grupo(S, c))).size < 2) return true;
+    if (v) {
+      const p = S.mesa.reduce((s, j) => s + pts(j.c), 0), meu = dupla(v.l) === dupla(l);
+      if (meu ? S.mesa.length === 3 || v.c === 'A' + S.trunfo : p >= 10) return true;
+    }
+    const m = {}, soma = ok.map(() => 0); let n = 0;
+    mundos(S, l, 35, 60, W => { n++; ok.forEach((c, i) => { soma[i] += rende(W, l, c); }); });
+    ok.forEach((c, i) => { const g = grupo(S, c); m[g] = Math.max(m[g] ?? -99, soma[i] / n); });
+    const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
+  }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, conselho, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 
 // ===== BARALHOS: seis estilos desenhados em SVG =====
@@ -565,10 +589,9 @@ const FALAS = {
   c8: { t: 'E aí?', r: ['corte', 'bisca', 'lixo'] },
   c1: { t: 'Corta', c: ['corte'] }, c2: { t: 'Enche', c: ['bisca'] }, c3: { t: 'Deixa ir embora', c: ['lixo'] },
   c4: { t: 'Corta ou deixa ir embora', c: ['corte', 'lixo'] }, c5: { t: 'Corta ou enche', c: ['corte', 'bisca'] }, c6: { t: 'Enche ou deixa ir embora', c: ['bisca', 'lixo'] }, c7: { t: 'Corta, enche ou deixa ir embora', c: ['corte', 'bisca', 'lixo'] },
-  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Figura' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
-  corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }, beleza: { t: 'Beleza' }, naotem: { t: 'Não tenho' },
+  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Figura' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
+  corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }
 };
-for (const k in FALAS) if (FALAS[k].c) FALAS[k].r = ['beleza', 'naotem'];
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
@@ -616,6 +639,7 @@ class Anfitriao {
       case 'corte': ok = Motor.cortarBaralho(S, l, a.pos); break;
       case 'jogar': ok = a.seq === S.seq && Motor.jogar(S, l, String(a.c)); break;
       case 'troca': ok = a.seq === S.seq && Motor.trocarDois(S, l); break;
+      case 'sinal': return this.sinal(l, a.k);
       case 'seguir': if (this.solo && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
     if (ok) { if (['lugar', 'op'].includes(a.t)) S.seq++; this.publicar(); }
@@ -643,7 +667,7 @@ class Anfitriao {
     if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
       const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
-      this.diz(p, cartas.length ? 'beleza' : 'naotem', 650); this.jogarLogo(1900);
+      this.jogarLogo(1300);
     } else if (k === 'c8' && dele) { const c = Motor.robo(S, p); this.ordem = { ch: S.chPrazo, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 650); this.jogarLogo(2200); }
     else if (k === 'q8' && S.vez === l) this.diz(p, MANDA[Motor.conselho(S, p)], 700);
     else if (f.q) this.diz(p, this.responder(p, f), 700);
@@ -653,10 +677,16 @@ class Anfitriao {
   papo(l, at) {
     const S = this.S, p = (l + 2) % 4, r = Math.random(), quer = Motor.conselho(S, p, 50), cartas = Motor.doTipo(S, l, quer);
     if (r < .4) { this.diz(l, 'q8', at + 300); this.diz(p, MANDA[quer], at + 1500); }
-    else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); this.diz(l, cartas.length ? 'beleza' : 'naotem', at + 1600); }
+    else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 1900; }
     else { const k = ['q1', 'q2', 'q5'][Math.random() * 3 | 0]; this.diz(l, k, at + 300); this.diz(p, this.responder(p, FALAS[k]), at + 1500); return 2900; }
     if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
     return 2900;
+  }
+  // "ás" e "sete" de trunfo: só quem tem a carta fala; 6 em cada 10 vezes a mesa toda escuta, nas outras é cochicho
+  sinal(l, k) {
+    const S = this.S, c = (k === 'as' ? 'A' : '7') + S.trunfo; if (!S.maos || !S.trunfo || !['as', 'sete'].includes(k) || !S.maos[l].includes(c)) return false;
+    const pub = crypto.getRandomValues(new Uint32Array(1))[0] % 10 < 6; S.avisos = (S.avisos || []).filter(a => a.c !== c || a.pub).concat({ l, c, pub });
+    if (pub) this.dizer(l, k); else this.cochichar(l, k); return true;
   }
   jogarRobo(l) {
     const S = this.S, o = this.ordem && this.ordem.ch === S.chPrazo ? this.ordem.cartas.filter(c => !Motor.trava(S, l, c) && S.maos[l].includes(c)) : null; this.ordem = null;
@@ -681,9 +711,14 @@ class Anfitriao {
     else if (j && S.fase === 'jogo') {
       if (S.fim && S.dura === 7000) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
-        if (this.papoCh !== S.chPrazo) { this.papoCh = S.chPrazo; this.papoAte = Math.random() < .3 ? Relogio.agora() + extra + this.papo(vezDe, extra) : 0; }
+        if (this.papoCh !== S.chPrazo) { this.papoCh = S.chPrazo; this.papoAte = Math.random() < .55 && !Motor.obvio(S, vezDe) ? Relogio.agora() + extra + this.papo(vezDe, extra) : 0; }
         if (this.papoAte) { espera = Math.max(400, this.papoAte - Relogio.agora()); extra = 0; }
       }
+    }
+    // robô com o ás ou o sete de trunfo às vezes avisa a dupla
+    if (j && S.fase === 'jogo' && this.ehRobo(vezDe) && this.avisoCh !== S.chPrazo) {
+      this.avisoCh = S.chPrazo; const k = S.maos[vezDe].includes('7' + S.trunfo) ? 'sete' : S.maos[vezDe].includes('A' + S.trunfo) ? 'as' : '';
+      if (k && !(S.avisos || []).some(a => a.l === vezDe && a.c === (k === 'as' ? 'A' : '7') + S.trunfo) && !this.papoAte && Math.random() < .22) setTimeout(() => { if (!this.parado && !this.pausado) this.sinal(vezDe, k); }, extra + 300);
     }
     if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ rele: .6, releFundo: .7, releCopas: .7, releFundoCopas: .8, rodou: .5, cortarAlto: .18, encarte: .15 }[f.k] || 0)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
     if (S.fase === 'corte') { { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
@@ -705,7 +740,7 @@ class MesaTreino {
     this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
     const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
     this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.mao = s.maos ? [...s.maos[this.h.lugarDe('eu')]] : []; aoMudar(this); } });
-    this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k);
+    this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k); this.h.cochichar = (l, k) => { if (l % 2 === this.h.lugarDe('eu') % 2) this.aoFalar(l, k, true); };
   }
   get chefe() { return true; }
   iniciar() { this.h.comecar(); }
@@ -793,7 +828,10 @@ class MesaOnline {
           const l = /^robo[0-3]$/.test(u) ? +u[4] : this.v.lugares.findIndex(x => x && x.uid === u); if (l < 0) continue;
           this.aoFalar(l, f.k); if (this.h && u.slice(0, 4) !== 'robo') this.h.ouviu(l, f.k); }
       }, erro),
-      onValue(this.r('maos/' + this.uid), s => { this.novaMao = json(s); this.juntar(); }, erro));
+      onValue(this.r('maos/' + this.uid), s => {
+        const m = this.novaMao = json(s), co = m && m.co; if (co && co.id !== this.cochVisto) { this.cochVisto = co.id; if (this.jaTeve && FALAS[co.k]) setTimeout(() => this.aoFalar(co.l, co.k, true), 30); }
+        this.jaTeve = true; this.juntar();
+      }, erro));
   }
   // só mostra quando a mesa e a mão são do mesmo instante
   juntar() {
@@ -810,6 +848,7 @@ class MesaOnline {
     this.host = this.uid; if (S.fim) S.fim = Math.max(S.fim, Relogio.agora() + 6000);
     this.h = new Anfitriao({ S, conectado: u => !!(this.jog[u] && this.jog[u].on), mudou: s => this.gravar(s) });
     this.h.chefe = this.uid; this.h.dizer = (l, k) => this.falar(k, 'robo' + l);
+    this.h.cochichar = (l, k) => { this.coch = { l, k, id: Math.random().toString(36).slice(2, 8) }; this.gravar(this.h.S); };   // vai junto com as cartas, que só o dono lê
     if (novo) this.h.sentar(this.uid, this.nome);
     const vistos = {}; let primeira = true;
     const parar = Fire.D.onValue(this.r('acoes'), s => {
@@ -824,7 +863,7 @@ class MesaOnline {
   gravar(S) {
     if (!this.h && this.v) return;
     const v = Motor.visao2(S), u = { pub: null, segredo: JSON.stringify(S) };
-    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i] }); }); }
+    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i], ...(this.coch && this.coch.l % 2 === i % 2 ? { co: this.coch } : {}) }); }); }
     u.pub = JSON.stringify(v);
     Fire.D.update(this.r(), u).catch(e => console.warn('gravar', e.message));
   }
@@ -927,6 +966,7 @@ const Som = (() => {
     toque: t => nota(t, 520, .06, .13, 'sine', 700),
     nao: t => { nota(t, 190, .1, .2, 'square', 170, 700); nota(t + .11, 150, .15, .2, 'square', 130, 700); },
     fala: t => { nota(t, 430, .07, .2, 'triangle', 620); nota(t + .07, 620, .09, .16, 'triangle', 560); },
+    cochicho: t => { [0, .12, .22].forEach(d => chiado(t + d, .09, 5200, 3600, .16, 1.2)); },
     provoca: t => { [560, 500, 560, 500, 440].forEach((f, i) => nota(t + i * .085, f, .07, .2, 'square', f * .86, 1500)); },
     sim: t => { nota(t, 523, .09, .2); nota(t + .09, 784, .16, .2); },
     nao2: t => { nota(t, 392, .1, .2); nota(t + .1, 262, .18, .2); },
@@ -1071,7 +1111,7 @@ const JANELAS = {
     <h3>Força e valor</h3><p>Ás 11, sete 10, rei 4, valete 3, dama 2. As outras não valem nada: 6, 5, 4, 3 e 2, nessa ordem.</p>
     <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Ganhar o ponto</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
     <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa.</li><li>Quem recebeu o 2 de trunfo pode trocar pela carta virada, só antes da primeira carta ser jogada.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 15 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 15 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -1310,16 +1350,16 @@ function menuFalas(ab) {
   const d = $('falas'); if (d.hidden === !ab) return; $('emo').setAttribute('aria-expanded', ab); d.hidden = !ab; mesa && mesa.pausar(ab); if (ab) { d.dataset.cj = '?'; montarFalas(); }
 }
 function montarFalas() {
-  const d = $('falas'), cj = conjunto(); if (d.hidden || d.dataset.cj === cj) return; d.dataset.cj = cj;
+  const d = $('falas'), cj = conjunto(), t = mesa.v.trunfo, tenho = { as: mesa.mao.includes('A' + t), sete: mesa.mao.includes('7' + t) }, ch = cj + +tenho.as + +tenho.sete; if (d.hidden || d.dataset.cj === ch) return; d.dataset.cj = ch;
   const bt = (ks, off) => ks.map(k => `<button data-a="falar" data-k="${k}"${off ? ' disabled' : ''}${FALAS[k].t.length > 22 || k === 'c5' ? ' class="larga"' : ''}>${FALAS[k].e ? FALAS[k].e + ' ' : ''}${FALAS[k].t}</button>`).join('');
-  d.innerHTML = `<h3>${cj === 'q' ? 'Sua vez: pergunte para a dupla' : cj === 'c' ? 'Vez da dupla: peça uma carta' : 'Falar com a dupla (só na sua vez ou na dela)'}</h3><div>${bt((cj === 'c' ? ['c1', 'c2', 'c3', 'c8', 'c5', 'c4', 'c6', 'c7'] : ['q8', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']), !cj)}</div><h3>Responder</h3><div>${bt(['sim', 'nao'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])}</div>`;
+  d.innerHTML = `<h3>${cj === 'q' ? 'Sua vez: pergunte para a dupla' : cj === 'c' ? 'Vez da dupla: peça uma carta' : 'Falar com a dupla (só na sua vez ou na dela)'}</h3><div>${bt((cj === 'c' ? ['c1', 'c2', 'c3', 'c8', 'c5', 'c4', 'c6', 'c7'] : ['q8', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']), !cj)}</div><h3>Avisar que tem o trunfo (a mesa pode escutar)</h3><div>${bt(['as'], !tenho.as)}${bt(['sete'], !tenho.sete)}</div><h3>Responder</h3><div>${bt(['sim', 'nao'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])}</div>`;
 }
-function falou(l, k) {
+function falou(l, k, coch) {
   if (!mesa || !mesa.v || mesa.v.fase === 'lobby' || !G.placa) return; const f = FALAS[k], q = rel(l), b = $('b' + q), [x, y] = G.placa[q];
-  b.textContent = (f.e ? f.e + ' ' : '') + f.t; b.classList.toggle('p', k[0] === 'p'); b.hidden = true; b.getBoundingClientRect(); b.hidden = false;
+  b.textContent = coch ? `cochicho: ${f.t.toLowerCase()}` : (f.e ? f.e + ' ' : '') + f.t; b.classList.toggle('p', k[0] === 'p'); b.classList.toggle('coch', !!coch); b.hidden = true; b.getBoundingClientRect(); b.hidden = false;
   Object.assign(b.style, { left: q === 1 ? 'auto' : (q === 3 ? 10 : x) + 'px', right: q === 1 ? '10px' : 'auto', top: y + (q === 2 ? 28 : q ? -30 : -24) + 'px' });
   clearTimeout(tmBalao[q]); tmBalao[q] = setTimeout(() => b.hidden = true, 3200); $('falado').textContent = `${nomeDe(l)}: ${f.t}`;
-  Som.toca(k[0] === 'p' ? 'provoca' : k === 'sim' || k === 'beleza' ? 'sim' : ['nao', 'naotem', 'nada'].includes(k) ? 'nao2' : 'fala');
+  Som.toca(coch ? 'cochicho' : k[0] === 'p' ? 'provoca' : k === 'sim' ? 'sim' : ['nao', 'nada'].includes(k) ? 'nao2' : 'fala');
   Gestos.fala(k, q);
   if (q === 2 && f.r) { clearTimeout(pergunta?.t); pergunta = { ops: f.r, t: setTimeout(() => { pergunta = null; desenharResp(); }, 12000) }; } else if (!q && !f.r && k[0] !== 'p') pergunta = null;
   desenharResp();
@@ -1333,7 +1373,7 @@ function calar() { if (pergunta) clearTimeout(pergunta.t); pergunta = null; $('r
 // ----- cliques -----
 const ACOES = {
   emotes: () => menuFalas($('falas').hidden),
-  falar(b) { const k = b.dataset.k; if (/^[qc]\d/.test(k) && k[0] !== conjunto()) return; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'); ultFala = Date.now(); mesa.falar(k); },
+  falar(b) { const k = b.dataset.k; if (/^[qc]\d/.test(k) && k[0] !== conjunto()) return; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'); ultFala = Date.now(); k === 'as' || k === 'sete' ? mesa.enviar({ t: 'sinal', k }) : mesa.falar(k); },
   treino() { const n = pegarNome(); if (!n) return; fxVisto = 0; mesa = new MesaTreino(n, m => { mesa = m; atualizar(); }); mesa.aoFalar = falou; G2.hp = ''; mesa.v = mesa.h.S; mesa.mao = []; atualizar(); },
   criar: () => online(m => m.criar()), entrar: () => { const c = $('codigo').value.trim(); c.length === 4 ? online(m => m.entrar(c)) : aviso('O código tem 4 letras.'); }, voltar: () => online(m => m.entrar(Loja.d.mesa)),
   ajustes: () => abrir('ajustes'), regras: () => abrir('regras', janela === 'pausa' ? 'pausa' : ''), pausa: () => abrir('pausa'), ultima: () => abrir('ultima'), fechar,

@@ -33,7 +33,7 @@ const Motor = (() => {
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
       monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, inverteu: false, bateu: false,
-      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [],
+      seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], avisos: [],
     });
     efeitos(S, []);
   }
@@ -182,7 +182,7 @@ const Motor = (() => {
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
   function visao(S) {
-    const { monte, maos, pontos, ...r } = S;
+    const { monte, maos, pontos, avisos, ...r } = S;
     const acabou = S.fase === 'fimMao' || S.fase === 'fimPartida';
     return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null };
   }
@@ -220,12 +220,17 @@ const Motor = (() => {
   // Jogada pensada: lembra o que já saiu, imagina muitas distribuições possíveis das cartas
   // que não viu, joga cada uma até o fim e escolhe a carta que mais rende. Não espia a mão de ninguém.
   function mundos(S, eu, ms, maximo, faz) {
-    const vi = new Set([...S.saiu, ...S.maos[eu]]), fixo = S.trocou && S.trocou.l !== eu && !vi.has(S.trocou.c) ? S.trocou : null;
-    if (S.vira) vi.add(S.vira); if (fixo) vi.add(fixo.c);                       // todo mundo viu quem pegou a virada
+    const vi = new Set([...S.saiu, ...S.maos[eu]]), fixos = [];
+    // o que todo mundo viu (quem pegou a virada) e os avisos de "ás" e "sete" que eu pude ouvir
+    for (const a of [S.trocou, ...(S.avisos || []).filter(a => a.pub || dupla(a.l) === dupla(eu))]) if (a && a.l !== eu && !vi.has(a.c) && !fixos.some(f => f.c === a.c)) fixos.push(a);
+    if (S.vira) vi.add(S.vira); fixos.forEach(f => vi.add(f.c));
     const ocultas = NAIPES.flatMap(n => FORCA.map(v => v + n)).filter(c => !vi.has(c)), t0 = Date.now();
     for (let k = 0; k < maximo && (k < 12 || Date.now() - t0 < ms); k++) {
       for (let i = ocultas.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ocultas[i], ocultas[j]] = [ocultas[j], ocultas[i]]; }
-      let q = 0; const maos = S.maos.map((m, i) => i === eu ? m : fixo && fixo.l === i ? [fixo.c, ...ocultas.slice(q, q += m.length - 1)] : ocultas.slice(q, q += m.length));
+      let q = 0; const maos = S.maos.map((m, i) => {
+        if (i === eu) return m; const f = fixos.filter(f => f.l === i).map(f => f.c).slice(0, m.length);
+        return f.concat(ocultas.slice(q, q += m.length - f.length));
+      });
       const monte = ocultas.slice(q); if (S.vira && S.monte.length) monte.push(S.vira);
       faz({ ...S, maos, monte });
     }
@@ -237,8 +242,14 @@ const Motor = (() => {
     while (T.fase === 'jogo' || T.fase === 'fimVaza') T.fase === 'jogo' ? jogar(T, T.vez, instinto(T, T.vez, PESOS, 1.5)) : recolher(T);
     return T.placar[meu] - T.placar[1 - meu] + (T.fase === 'fimPartida' ? (T.campeao === meu ? 1.5 : -1.5) : 0) + (T.pontos[meu] - T.pontos[1 - meu]) / 150;
   }
+  // corte que não toma a rodada é corte jogado fora: só sai se a alternativa for entregar bisca para o rival
+  function sensatas(S, l) {
+    const ok = permitidas(S, l), v = vencendo(S), outras = ok.filter(c => !ehTrunfo(S, c)); if (!v || !outras.length) return ok;
+    const meu = dupla(v.l) === dupla(l); if (!meu && !outras.some(c => pts(c) < 10)) return ok;
+    return ok.filter(c => !ehTrunfo(S, c) || (ganha(S, c, v.c) && !(meu && S.mesa.length === 3)));
+  }
   function robo(S, l, ms = 90, maximo = 260, so) {
-    const ok = so && so.length ? so : permitidas(S, l); if (ok.length < 2) return ok[0];
+    const ok = so && so.length ? so : sensatas(S, l); if (ok.length < 2) return ok[0];
     const soma = ok.map(() => 0);
     mundos(S, l, ms, maximo, W => ok.forEach((c, i) => { soma[i] += rende(W, l, c); }));
     return ok[soma.indexOf(Math.max(...soma))];
@@ -247,7 +258,7 @@ const Motor = (() => {
   const tipo = (S, c) => ehTrunfo(S, c) ? 'corte' : alto(c) ? 'bisca' : pts(c) ? 'figura' : 'lixo';
   // cartas de l que atendem a um pedido: cortar, encher (dar pontos) ou deixar ir embora (carta sem valor)
   function doTipo(S, l, t) {
-    const ok = permitidas(S, l); if (t === 'corte') return ok.filter(c => ehTrunfo(S, c));
+    const ok = permitidas(S, l); if (t === 'corte') return sensatas(S, l).filter(c => ehTrunfo(S, c) && (!S.mesa.length || ganha(S, c, vencendo(S).c)));
     const f = ok.filter(c => !ehTrunfo(S, c)), v = f.map(pts);
     return t === 'bisca' ? f.filter(c => pts(c) && pts(c) === Math.max(...v)) : f.filter(c => pts(c) === Math.min(...v) && pts(c) < 10);
   }
@@ -255,12 +266,25 @@ const Motor = (() => {
   function conselho(S, p, ms = 90) {
     const l = S.vez, s = { corte: 0, bisca: 0, lixo: 0 }, n = { corte: 0, bisca: 0, lixo: 0 };
     mundos(S, p, ms, 160, W => {
-      const ok = permitidas(W, l), r = ok.map(c => rende(W, l, c)), media = r.reduce((a, b) => a + b, 0) / r.length;
+      const ok = sensatas(W, l), r = ok.map(c => rende(W, l, c)), media = r.reduce((a, b) => a + b, 0) / r.length;
       ok.forEach((c, i) => { const t = ehTrunfo(S, c) ? 'corte' : pts(c) ? 'bisca' : 'lixo'; s[t] += r[i] - media; n[t]++; });
     });
     return Object.keys(s).filter(t => n[t]).sort((a, b) => s[b] / n[b] - s[a] / n[a])[0] || 'lixo';
   }
+  const grupo = (S, c) => ehTrunfo(S, c) ? 'corte' : alto(c) ? 'bisca' : 'lixo';
+  // a jogada de l salta aos olhos? então não há o que perguntar nem pedir
+  function obvio(S, l) {
+    const ok = sensatas(S, l), v = vencendo(S); if (new Set(ok.map(c => grupo(S, c))).size < 2) return true;
+    if (v) {
+      const p = S.mesa.reduce((s, j) => s + pts(j.c), 0), meu = dupla(v.l) === dupla(l);
+      if (meu ? S.mesa.length === 3 || v.c === 'A' + S.trunfo : p >= 10) return true;
+    }
+    const m = {}, soma = ok.map(() => 0); let n = 0;
+    mundos(S, l, 35, 60, W => { n++; ok.forEach((c, i) => { soma[i] += rende(W, l, c); }); });
+    ok.forEach((c, i) => { const g = grupo(S, c); m[g] = Math.max(m[g] ?? -99, soma[i] / n); });
+    const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
+  }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, conselho, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

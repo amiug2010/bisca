@@ -45,6 +45,7 @@ const Som = (() => {
     toque: t => nota(t, 520, .06, .13, 'sine', 700),
     nao: t => { nota(t, 190, .1, .2, 'square', 170, 700); nota(t + .11, 150, .15, .2, 'square', 130, 700); },
     fala: t => { nota(t, 430, .07, .2, 'triangle', 620); nota(t + .07, 620, .09, .16, 'triangle', 560); },
+    cochicho: t => { [0, .12, .22].forEach(d => chiado(t + d, .09, 5200, 3600, .16, 1.2)); },
     provoca: t => { [560, 500, 560, 500, 440].forEach((f, i) => nota(t + i * .085, f, .07, .2, 'square', f * .86, 1500)); },
     sim: t => { nota(t, 523, .09, .2); nota(t + .09, 784, .16, .2); },
     nao2: t => { nota(t, 392, .1, .2); nota(t + .1, 262, .18, .2); },

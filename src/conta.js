@@ -11,6 +11,9 @@ const Conta = {
   agora() { return Date.now() + this.dif; },
   dia: t => Math.floor((t - 10800000) / 86400000),
   get podeDia() { return !!this.d && this.dia(this.agora()) > this.dia(this.d.dia); },
+  // vitórias no modo normal que já renderam moedas hoje
+  get normaisHoje() { const w = this.d?.vit; return w && this.dia(w.em) === this.dia(this.agora()) ? w.n : 0; },
+  get podeSocorro() { return !!this.d && !this.podeDia && this.d.moedas < MOEDAS.entrada && !(this.d.socorro && this.dia(this.d.socorro) === this.dia(this.agora())); },
   aoMudar() {},
   // enquanto o login do Google não estiver ligado no Firebase, o jogo segue sem contas
   async verificar() {
@@ -34,7 +37,7 @@ const Conta = {
     if (!Loja.nome && u.displayName) Loja.guardar('nome', u.displayName.split(' ')[0].slice(0, 14));
     this.parar = Fire.D.onValue(this.r(), s => {
       const v = s.val(); if (!v) { if (!this.criando) { this.criando = true; this.fazer({ op: 'criar', moedas: MOEDAS.inicio, dia: Fire.D.serverTimestamp() }).then(ok => { this.criando = false; if (!ok) this.falha = true, this.aoMudar(); }); } return; }
-      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null }); this.receber(); this.aoMudar();
+      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null }); this.receber(); this.aoMudar();
     }, e => { console.warn('conta', e.message); this.falha = true; this.aoMudar(); });
     this.aoMudar();
   },
@@ -50,13 +53,20 @@ const Conta = {
   },
   async sair() { Loja.guardar('cofre', null); await Fire.A.signOut(Fire.auth); },
   pegarDia() { return this.podeDia ? this.fazer({ op: 'dia', moedas: this.d.moedas + MOEDAS.dia, dia: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
+  pedirSocorro() { return this.podeSocorro ? this.fazer({ op: 'socorro', moedas: this.d.moedas + MOEDAS.socorro, socorro: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= PRECOS[id] ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - PRECOS[id], ['itens/' + id]: true }) : Promise.resolve(false); },
   podeApostar() { return !!this.d && this.d.moedas >= MOEDAS.entrada; },
   apostou(m) { return !!(m && m.v && m.v.partida && this.d?.jogo?.id === m.v.partida); },
   // paga a entrada quando a partida apostada começa e recebe o prêmio quando ela acaba
   acompanhar(m) {
-    const v = m.v; if (!this.d || !v || !v.partida || !v.op.aposta || v.fase === 'lobby') return;
+    const v = m.v; if (!this.d || !this.user || !v || !v.partida || v.fase === 'lobby') return;
     const l = v.lugares.findIndex(x => x && x.uid === m.uid); if (l < 0) return;
+    if (!v.op.aposta) {
+      if (v.fase !== 'fimPartida' || v.campeao !== l % 2 || Loja.d.normal?.id === v.partida) return;
+      const n = this.normaisHoje + 1, vale = n <= MOEDAS.normais; Loja.guardar('normal', { id: v.partida, n: vale ? n : 0 });
+      if (vale) this.fazer({ op: 'normal', moedas: this.d.moedas + MOEDAS.normal, vit: { em: Fire.D.serverTimestamp(), n } }).then(ok => { if (ok) Som.toca('moeda'); else aviso('Não deu para guardar as moedas desta vitória.'); });
+      return;
+    }
     if (v.fase !== 'fimPartida') {
       if (v.mao !== 1 || v.rodada || this.apostou(m) || this.tentou === v.partida) return; this.tentou = v.partida;
       if (!this.podeApostar()) return aviso('Você não tem moedas para a entrada. Esta partida não vale prêmio para você.');

@@ -33,16 +33,17 @@ S.maos[0]=['7p','Ap'];A.deepEqual(M.permitidas(S,0),['7p']);
 S.maos[0]=['7p'];S.rodada=9;A.deepEqual(M.permitidas(S,0),['7p']);
 S.rodada=2;S.maos[0]=['Ap','2c'];S.op.asPreso=false;A.equal(M.permitidas(S,0).length,2);
 // milhares de partidas só com robôs
-const cont={};let trocas=0,conf=0,mãos=0,capotes=0;
+const cont={};let tres=0,dois=0,trocas=0,conf=0,mãos=0,capotes=0;
 for(let g=0;g<4000;g++){S=M.novaPartida({asPreso:g%2===0,trocaDois:g%3===0,copasVitoria:g%5===0});let n=0;
  while(S.fase!=='fimPartida'){A(n++<5000);
   if(S.fase==='corte'){mãos++;Math.random()<.2?M.baterCopas(S,S.cortador):M.cortarBaralho(S,S.cortador,1+Math.random()*39)}
   else if(S.fase==='virada')M.distribuir(S);
   else if(S.fase==='troca')M.fecharTroca(S);
+  else if(S.fase==='maiores'){const m=S.maiores,t=S.maos.flat().filter(c=>c[1]===S.trunfo).sort((a,b)=>M.forca(b)-M.forca(a)).slice(0,m.n),da=S.maos.filter((_,i)=>i%2===m.d).flat();A.equal(t.length,m.n);A(t.every(c=>da.includes(c)));A.equal(S.maos[0].length,m.n);A.equal(S.monte.length,0);A(!('maiores' in M.visao(S)));A(!M.revelar(S,1-m.d));A(!M.continuar(S,1-m.d));m.n===3?tres++:dois++;if(Math.random()<.5){const p=S.pontos[m.d],v=S.maos.flat().reduce((s,c)=>s+M.pts(c),0);A(M.revelar(S,m.d+2));A.equal(S.pontos[m.d],p+v);A.equal(S.pontos[0]+S.pontos[1],120);A(M.fecharRevela(S))}else A(M.continuar(S,m.d,true))}
   else if(S.fase==='jogo'){A(M.permitidas(S,S.vez).length,'sem jogada');A(!M.podeTrocar(S,S.vez));
    const todas=[...S.monte,...S.maos.flat(),...S.saiu];A.equal(todas.length,40,'faltou ou sobrou carta');A.equal(new Set(todas).size,40,'carta repetida');conf++;if(S.rodada<8&&!S.mesa.length)A(S.maos.every(m=>m.length===3));
    A(M.jogar(S,S.vez,g%200?M.instinto(S,S.vez):M.robo(S,S.vez,5,12)))}
   else if(S.fase==='fimVaza'){const topo=S.monte.slice(0,4),g0=M.vencendo(S).l;M.recolher(S);if(topo.length&&S.fase==='jogo')topo.forEach((c,i)=>A.equal(S.maos[(g0+i)%4].at(-1),c,'ordem da compra'));A(S.fase!=='jogo'||S.vez===g0)}
   else if(S.fase==='fimMao'){A.equal(S.pontos[0]+S.pontos[1],120);if(S.resumo.capote)capotes++;const u=S.ultima.l;M.novaMao(S);A.equal(S.primeiro,u);M.cortarBaralho(S,S.cortador,20);const m0=[...S.monte];M.distribuir(S);if(S.fase==='troca'){A.equal(S.vez,null);const h=[0,1,2,3].filter(l=>M.podeTrocar(S,l));A(h.length<2);if(h.length&&g%2){trocas++;const vira=S.vira;for(let l=0;l<4;l++)if(l!==h[0])A(!M.trocarDois(S,l));A(M.trocarDois(S,h[0]));A(S.maos[h[0]].includes(vira));A.equal(S.monte.at(-1),'2'+S.trunfo);continue}M.fecharTroca(S)}A.equal(S.vez,u);for(let i=0;i<12;i++)A.equal(S.maos[(u+i)%4][i/4|0],m0[i],'ordem da entrega')}
   for(const f of S.fx.l)if(S.fx.id!==S._u)cont[f.k]=(cont[f.k]||0)+1;S._u=S.fx.id}}
-console.log('ok',{conf,trocas,mãos,capotes},cont);
+console.log('ok',{conf,tres,dois,trocas,mãos,capotes},cont);

@@ -107,6 +107,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .b0{transform:translate(-50%,-100%)}.b1{transform:translateY(-100%);border-bottom-right-radius:3px}.b2{transform:translateX(-50%)}.b3{transform:translateY(-100%);border-bottom-left-radius:3px}
 .paisagem .falas{width:min(640px,calc(100vw - 20px))}.paisagem .falas div{grid-template-columns:repeat(4,1fr)}.b1,.b3{max-width:min(190px,43vw)}
 .resp{position:absolute;z-index:13;left:50%;transform:translate(-50%,-100%);display:flex;gap:7px;background:var(--painel);border-radius:16px;padding:7px;box-shadow:var(--sombra)}.resp .b{min-height:44px;padding:6px 15px;white-space:nowrap}
+.maiores{position:absolute;z-index:16;left:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 28px));text-align:center;display:grid;gap:12px;box-shadow:0 0 0 3px var(--botao),var(--sombra)}.maiores h2{font-size:25px;text-wrap:balance}.maiores .b{flex:1}
 /* corte e virada */
 .corte{position:absolute;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:14px}
 .corte .caixa{display:grid;gap:14px;justify-items:center;width:min(440px,calc(100vw - 28px))}
@@ -143,6 +144,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
     <div class="placa" id="p0"></div><div class="placa" id="p1"></div><div class="placa" id="p2"></div><div class="placa" id="p3"></div>
     <span class="monte" id="nmonte"></span><button class="ultima" id="ultima" data-a="ultima"></button>
     <span class="dica" id="dica"></span><button class="b troca" id="troca" data-a="troca">Trocar o 2 pela virada</button>
+    <div class="caixa maiores" id="maiores" role="dialog" aria-label="Maiores cortes" hidden></div>
     <div class="resp" id="resp" hidden></div>
     <button class="b s emo" id="emo" data-a="emotes" aria-expanded="false">Falar</button>
     <div class="falas" id="falas" role="dialog" aria-label="Falar na mesa" hidden></div>
@@ -192,7 +194,7 @@ const Motor = (() => {
     const primeiro = S.mao > 0 && S.ultima ? S.ultima.l : (S.carteador + 1) % 4;
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
-      monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, virou: null, inverteu: false, bateu: false,
+      monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, virou: null, maiores: null, revela: null, inverteu: false, bateu: false,
       seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], quem: '', avisos: [],
     });
     efeitos(S, []);
@@ -319,10 +321,34 @@ const Motor = (() => {
     if (fechou(S, fx)) { efeitos(S, fx); return true; }
     if (S.monte.length) for (let i = 0; i < 4; i++) S.maos[(g.l + i) % 4].push(S.monte.shift());
     if (!S.monte.length) S.vira = null;
-    if (S.rodada < 10) { S.fase = 'jogo'; S.vez = g.l; }
+    if (S.rodada < 10) {
+      S.fase = 'jogo'; S.vez = g.l;
+      // acabou o monte (3 cartas) ou sobraram 2: uma dupla está com os maiores cortes que ainda não saíram?
+      const n = S.sim ? 0 : S.rodada === 7 ? 3 : S.rodada === 8 ? 2 : 0, dono = n ? donosDosMaiores(S, n) : -1;
+      if (dono >= 0) { S.fase = 'maiores'; S.vez = null; S.maiores = { d: dono, n, ok: [] }; }
+    }
     else fimDaMao(S, fx);
     efeitos(S, fx);
     return true;
+  }
+  function donosDosMaiores(S, n) {
+    const t = S.maos.flatMap((m, l) => m.filter(c => ehTrunfo(S, c)).map(c => ({ l, c }))).sort((a, b) => forca(b.c) - forca(a.c)).slice(0, n);
+    return t.length === n && t.every(x => dupla(x.l) === dupla(t[0].l)) ? dupla(t[0].l) : -1;
+  }
+  // mostra as cartas de todo mundo; o que sobrou vai para a dupla dos maiores cortes
+  function revelar(S, l) {
+    if (S.fase !== 'maiores' || dupla(l) !== S.maiores.d) return false;
+    const d = S.maiores.d, valor = S.maos.flat().reduce((s, c) => s + pts(c), 0);
+    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela';
+    efeitos(S, [{ k: 'revelou', l, d }]); return true;
+  }
+  function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
+  // um da dupla prefere continuar; todos = já pode seguir o jogo
+  function continuar(S, l, todos) {
+    if (S.fase !== 'maiores' || (l != null && dupla(l) !== S.maiores.d)) return false;
+    if (l != null && !S.maiores.ok.includes(l)) S.maiores.ok.push(l);
+    if (todos) { S.fase = 'jogo'; S.vez = S.lider; S.maiores = null; }
+    efeitos(S, []); return true;
   }
   function fimDaMao(S, fx) {
     const [a, b] = S.pontos, d = a === b ? -1 : a > b ? 0 : 1;
@@ -343,7 +369,7 @@ const Motor = (() => {
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
   function visao(S) {
-    const { monte, maos, pontos, avisos, ...r } = S;
+    const { monte, maos, pontos, avisos, maiores, ...r } = S;
     const acabou = S.fase === 'fimMao' || S.fase === 'fimPartida';
     return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null };
   }
@@ -398,7 +424,7 @@ const Motor = (() => {
   }
   // quanto rende, para a dupla de l, jogar a carta c neste mundo imaginado
   function rende(W, l, c) {
-    const T = { ...W, maos: W.maos.map(m => m.slice()), monte: W.monte.slice(), mesa: W.mesa.slice(), placar: W.placar.slice(), pontos: W.pontos.slice(), vazas: W.vazas.slice(), extras: [], saiu: [], quem: '', fx: { id: 0, l: [] } }, meu = dupla(l);
+    const T = { ...W, sim: true, maos: W.maos.map(m => m.slice()), monte: W.monte.slice(), mesa: W.mesa.slice(), placar: W.placar.slice(), pontos: W.pontos.slice(), vazas: W.vazas.slice(), extras: [], saiu: [], quem: '', fx: { id: 0, l: [] } }, meu = dupla(l);
     jogar(T, l, c);
     while (T.fase === 'jogo' || T.fase === 'fimVaza') T.fase === 'jogo' ? jogar(T, T.vez, instinto(T, T.vez, PESOS, 1.5)) : recolher(T);
     return T.placar[meu] - T.placar[1 - meu] + (T.fase === 'fimPartida' ? (T.campeao === meu ? 1.5 : -1.5) : 0) + (T.pontos[meu] - T.pontos[1 - meu]) / 150;
@@ -486,7 +512,7 @@ const Motor = (() => {
     const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
   }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    jogar, revelar, fecharRevela, continuar, donosDosMaiores, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 
 // ===== BARALHOS: seis estilos desenhados em SVG =====
@@ -618,7 +644,7 @@ const Baralhos = (() => {
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
 const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { encartar: 150, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 150, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
@@ -636,6 +662,8 @@ const FALAS = {
   corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }
 };
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
+// quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
+const meusMaiores = (S, l) => S.fase === 'maiores' && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
@@ -654,7 +682,7 @@ class Anfitriao {
   marcarPrazo() {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
-    S.dura = S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    S.dura = S.fase === 'troca' ? 4500 : S.fase === 'maiores' ? 15000 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
     if (S.fase === 'jogo' && S.rodada === 9) S.dura = 0;          // última carta desce sozinha
     const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
     S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
@@ -685,7 +713,11 @@ class Anfitriao {
       case 'jogar': ok = a.seq === S.seq && Motor.jogar(S, l, String(a.c)); break;
       case 'troca': ok = a.seq === S.seq && Motor.trocarDois(S, l); break;
       case 'sinal': return this.sinal(l, a.k);
-      case 'seguir': if (this.solo && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
+      case 'maiores':
+        if (a.r === 'revelar') ok = Motor.revelar(S, l);
+        else if (S.maiores) ok = Motor.continuar(S, l, [l, (l + 2) % 4].every(x => x === l || this.ehRobo(x) || S.maiores.ok.includes(x)));
+        break;
+      case 'seguir': if ((this.solo || chefe) && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
     if (ok) { if (['lugar', 'op'].includes(a.t)) S.seq++; this.publicar(); }
     return ok;
@@ -781,6 +813,11 @@ class Anfitriao {
       const r = [0, 1, 2, 3].find(l => this.ehRobo(l) && Motor.podeTrocar(S, l)); extra = 0;
       ms = Math.max(100, S.fim - Relogio.agora() - (r != null ? 1200 + Math.random() * 1500 : 0)); faz = () => r != null ? Motor.trocarDois(S, r) : Motor.fecharTroca(S);
     }
+    else if (S.fase === 'maiores') {                  // só robôs na dupla: eles decidem; com gente, espera a escolha
+      const d = S.maiores.d, r = this.ehRobo(d) && this.ehRobo(d + 2); extra = 0;
+      ms = r ? 2200 + Math.random() * 1500 : Math.max(100, S.fim - Relogio.agora()); faz = () => r && Math.random() < .8 ? Motor.revelar(S, d) : Motor.continuar(S, null, true);
+    }
+    else if (S.fase === 'revela') { ms = 4500; faz = () => Motor.fecharRevela(S); }
     else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }
     else if (S.fase === 'fimVaza') { ms = 1500; faz = () => Motor.recolher(S); }
     else if (S.fase === 'fimMao' && !this.solo) { ms = 9000; faz = () => Motor.novaMao(S); }
@@ -793,7 +830,7 @@ class MesaTreino {
   constructor(nome, aoMudar) {
     this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
     const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
-    this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.mao = s.maos ? [...s.maos[this.h.lugarDe('eu')]] : []; aoMudar(this); } });
+    this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); const l = this.h.lugarDe('eu'); this.mao = s.maos ? [...s.maos[l]] : []; this.maiores = meusMaiores(s, l); aoMudar(this); } });
     this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k); this.h.cochichar = (l, k) => { if (l % 2 === this.h.lugarDe('eu') % 2) this.aoFalar(l, k, true); };
   }
   get chefe() { return true; }
@@ -902,7 +939,7 @@ class MesaOnline {
     const v = this.novoV, m = this.novaMao; if (!v) return;
     const sentado = v.lugares.some(x => x && x.uid === this.uid);
     if (v.maoN !== undefined && sentado && (!m || m.seq !== v.seq)) return;
-    this.v = v; this.mao = v.maoN !== undefined && m ? m.mao : []; this.aoMudar(this);
+    this.v = v; this.mao = v.maoN !== undefined && m ? m.mao : []; this.maiores = (v.maoN !== undefined && m && m.ma) || 0; this.aoMudar(this);
     if (this.host === this.uid && !this.h) this.vigiar();
   }
   get chefe() { return this.host === this.uid; }
@@ -927,7 +964,7 @@ class MesaOnline {
   gravar(S) {
     if (!this.h && this.v) return;
     const v = Motor.visao2(S), u = { pub: null, segredo: JSON.stringify(S) };
-    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i], ...(this.coch && this.coch.l % 2 === i % 2 ? { co: this.coch } : {}) }); }); }
+    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i], ...(meusMaiores(S, i) ? { ma: S.maiores.n } : {}), ...(this.coch && this.coch.l % 2 === i % 2 ? { co: this.coch } : {}) }); }); }
     u.pub = JSON.stringify(v);
     Fire.D.update(this.r(), u).catch(e => console.warn('gravar', e.message));
   }
@@ -1062,6 +1099,7 @@ const Som = (() => {
     gato: t => { miado(t + .1, 1, .9); miado(t + 1.25, 1.25, .5, .4); miado(t + 1.8, .85, 1.1, .5); [392, 370, 349, 330].forEach((f, i) => nota(t + 1.2 + i * .28, f, .26, .15, 'square', f, 1100)); },
     releFundoCopas: t => { nota(t, 45, 1.1, .6, 'sawtooth', 420, 700); coracao(t + .1); coracao(t + .55); grave(t + 1.1, 1, 1.4); grave(t + 1.28, .8); chiado(t + 1.1, 1.5, 3500, 220, .6, .5); metal(t + 1.2, [262, 330, 392, 523], .3, .1); metal(t + 1.55, [349, 440, 523, 698], .3, .1); metal(t + 1.9, [392, 523, 659, 784, 1047], 2, .1); fogos(t + 2.4, 3); },
     rodou: t => { [330, 415, 494, 659].forEach((f, i) => nota(t + i * .1, f, .35, .22)); chiado(t, .5, 500, 3200, .2, 1.4); },
+    revelou: t => { T.cartas(t); metal(t + .1, [392, 494, 587], .25, .1); metal(t + .4, [523, 659, 784], .9, .1); },
     capote: t => { [440, 415, 392, 370].forEach((f, i) => metal(t + i * .24, [f * .75, f], i === 3 ? .9 : .2, .1)); grave(t + .72, .8); },
     fimMao: t => { nota(t, 392, .2, .2); nota(t + .14, 523, .4, .2); },
     campeao: t => { metal(t, [392, 494], .15, .1); metal(t + .18, [392, 494], .15, .1); metal(t + .36, [523, 659, 784], 1.2, .11); fogos(t + .8, 3); },
@@ -1131,6 +1169,7 @@ const Efeitos = (() => {
     gato: [4300, (x, y, t) => { clarao('#1a1036', 3800, 0, .6); gato(3500); faixa('Cara de gato!', t.sub || '4 a 0', 'n7 alto', 3500, .5); confete(130, .6); confete(80, 1.9); tremer(10, 400, .15); }],
     releFundoCopas: [4600, (x, y, t) => { clarao('#3a0014', 1300, 0, .8); coracoes(x, y); raios(5, .5); clarao('#fff', 700, 1.1, 1); [0, .12, .24, .36].forEach(d => onda(x, y, 380 + d * 700, d === .12 ? '#ffd24a' : d ? '#ff2f63' : '#fff', 1.1 + d, 44)); naipes(x, y, 130, 1200, 'c', ROSA, 1.1, 2); faiscas(x, y, 120, 1300, ['#ffd24a', '#fff', '#ff7aa2'], 1.1); raios(6, 1.2); tremer(32, 1300, 1.1); chuva(110, 'c', ROSA, 2.4, 1.3); for (let i = 0; i < 5; i++) fogo(2.4 + i * .3, 'c'); faixa('Relé de fundo de copas!', t.sub, 'n8', 3300, 1.1); }],
     releFundoCopasGato: [7200, (x, y, t) => { FX.releFundoCopas[1](x, y, { sub: t.sub }); clarao('#2a0020', 3900, 3.2, .55); gato(3600, true, 3.4); faixa('Relé de fundo de copas e cara de gato!', 'Acabou: 4 a 0', 'n9 alto', 3600, 3.5); raios(8, 3.3); tremer(24, 900, 3.4); for (let i = 0; i < 14; i++) fogo(3.6 + i * .24, i % 2 ? 'c' : ''); confete(200, 3.7); confete(160, 5); chuva(140, 'c', ROSA, 3, 3.6); }],
+    revelou: [1500, (x, y, t) => { clarao('#fff', 300, 0, .4); onda(x, y, 240, '#ffd24a', 0, 26); faiscas(x, y, 50, 620, CORES); tremer(8, 300); faixa('Revelou!', t.sub, 'n4', 1700); }],
     capote: [2500, (x, y, t) => { clarao('#000', 1500, 0, .45); for (let i = 0; i < 40; i++) solta({ tipo: 'papel', x: R(0, innerWidth), y: -10, vy: R(200, 500), vx: R(-40, 40), s: R(1, 2.4), vida: 2.4, cor: '#7f8aa8', t: -R(0, .8) }); tremer(9, 400, .7); faixa('Capote!', t.sub, 'n4', 2100); }],
     campeao: [1500, () => { confete(150); for (let i = 0; i < 5; i++) fogo(.7 + i * .35); }],
     viradaAvesso: [0, () => {}], virada: [0, () => {}],
@@ -1187,7 +1226,7 @@ const JANELAS = {
     <h3>Força e valor</h3><p>Ás 11, sete 10, rei 4, valete 3, dama 2. As outras não valem nada: 6, 5, 4, 3 e 2, nessa ordem.</p>
     <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Ganhar o ponto</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
     <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa. A carta volta para dentro do monte, que é embaralhado de novo.</li><li>Quem recebeu o 2 de trunfo pode trocar pela carta virada, só antes da primeira carta ser jogada.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -1273,7 +1312,7 @@ function por(k, c, x, y, r, s, z, de, cls = '') {
 }
 function desenharJogo() {
   mostrar('jogo'); medidas(); const v = mesa.v, eu = meuLugar(), mao = mesa.mao; vivos.forEach(e => e._ok = false);
-  const S = { ...v, maos: { [eu]: mao } }, jogando = ['jogo', 'fimVaza', 'troca'].includes(v.fase);
+  const S = { ...v, maos: { [eu]: mao } }, jogando = ['jogo', 'fimVaza', 'troca', 'maiores', 'revela'].includes(v.fase);
   // monte de compras no canto, com a virada por baixo
   const [mx, my] = G.monte, ms = G.deitado ? .62 : .6, comMonte = v.nMonte && jogando;
   if (comMonte) {
@@ -1294,6 +1333,11 @@ function desenharJogo() {
     const e = por('c' + c, c, G.lug[0][0] + o * passo, G.maoY + Math.abs(o) * 5 - (sub ? G.ch * .3 : minhaVez && !pr ? 8 : 0), o * 5, 1, 30 + i, [mx, my, 0, ms, entrega(eu, i)], `minha${pr ? ' presa' : ''}${!minhaVez && !G.nada ? ' fora' : ''}${sub ? ' enviando' : ''}`);
     e.dataset.a = 'jogar'; e.dataset.c = c; e.tabIndex = minhaVez ? 0 : -1; e.setAttribute('role', 'button'); e.setAttribute('aria-label', Baralhos.nome(c)); if (pr) e.dataset.trava = pr; else delete e.dataset.trava;
   });
+  // cartas reveladas: todas viradas para cima, cada uma no lugar do dono
+  if (v.fase === 'revela') v.revela.maos.forEach((m, l) => { const q = rel(l), [x, y] = G.lug[q]; m.forEach((c, i) => {
+    const o = i - (m.length - 1) / 2, e = q === 0 ? por('c' + c, c, x + o * passo, G.maoY, o * 4, 1, 30 + i, null)
+      : q === 2 ? por('c' + c, c, x + o * G.cw * .66, y + G.ch * .42, o * 4, .66, 14 + i, [x, y, 180, .5]) : por('c' + c, c, x + (q === 1 ? -1 : 1) * G.cw * .12, y + o * G.ch * .36 + G.cw * 1.12, 0, .66, 14 + i, [x, y, q * 90, .5]);
+    delete e.dataset.a; e.tabIndex = -1; }); });
   // descarte no meio
   const venc = v.mesa?.length > 1 ? Motor.vencendo(v) : null;
   (v.mesa || []).forEach((j, i) => { const q = rel(j.l), [dx, dy, r] = G.vaza[q]; const e = por('c' + j.c, j.c, G.cx + dx, G.cy + dy, r, G.tw / G.cw, 12 + i, [...G.lug[q], q === 2 ? 180 : q * 90, .5], venc === j ? 'vence' : ''); delete e.dataset.a; e.removeAttribute('role'); e.removeAttribute('aria-label'); e.tabIndex = -1; });
@@ -1315,8 +1359,10 @@ function desenharJogo() {
   }
   $('nmonte').hidden = !comMonte; if (comMonte) { $('nmonte').textContent = v.nMonte; $('nmonte').style.left = mx - 3 + 'px'; $('nmonte').style.top = my - 14 + 'px'; }
   $('ultima').hidden = !v.ultima || !jogando; $('ultima').style.top = (G.deitado ? 64 : G.monte[1] - 32) + 'px'; $('ultima').innerHTML = `Última<small>${v.vazas ? `${v.vazas[nos]} × ${v.vazas[1 - nos]}` : ''}</small>`;
-  $('dica').hidden = !(v.fase === 'troca' || (minhaVez && !enviada)); $('dica').style.top = (G.deitado ? G.maoY - G.ch / 2 - 22 : G.maoY - G.ch / 2 - 28) + 'px'; tiquetaque();
+  $('dica').hidden = !(v.fase === 'troca' || (v.fase === 'maiores' && !mesa.maiores) || (minhaVez && !enviada)); $('dica').style.top = (G.deitado ? G.maoY - G.ch / 2 - 22 : G.maoY - G.ch / 2 - 28) + 'px'; tiquetaque();
   $('troca').hidden = !Motor.podeTrocar(v, eu, mao); $('troca').style.top = G.cy - 26 + 'px'; if (v.vira) $('troca').textContent = `Trocar o 2 pelo ${v.vira[0]}`;
+  const mj = $('maiores'); const mt = mesa.maiores; mj.hidden = !mt;
+  if (mt) { mj.style.top = G.cy + 'px'; const h = `<h2>${mt === 3 ? 'Vocês têm os três maiores cortes do jogo' : 'Vocês têm os dois maiores trunfos'}</h2><p>Se revelar, os pontos que sobraram vão para vocês. <b id="tmaiores"></b></p><div class="linha"><button class="b" data-a="revelar">Revelar</button><button class="b s" data-a="continuar">Continuar</button></div>`; if (mj._h !== mt + '.' + v.mao) { mj.innerHTML = h; mj._h = mt + '.' + v.mao; } }
   montarFalas(); $('emo').classList.toggle('chama', conjunto() === 'c'); $('aura').classList.toggle('on', minhaVez || (v.fase === 'corte' && v.cortador === eu));
   desenharCorte(v, eu); desenharResultado(v, nos);
 }
@@ -1326,6 +1372,7 @@ function tiquetaque() {
   const v = mesa && mesa.v; if (!v || !v.fim || $('jogo').hidden || (mesa.solo && mesa.h.pausado)) return;
   const l = v.fase === 'corte' ? v.cortador : v.vez, falta = Math.max(0, Math.min(v.dura, v.fim - Relogio.agora())), s = Math.ceil(falta / 1000), eu = l === meuLugar();
   const b = $('p' + rel(l))?.querySelector('.tempo'); if (b) b.style.transform = `scaleX(${falta / v.dura})`;
+  if (v.fase === 'maiores') { if ($('tmaiores')) $('tmaiores').textContent = s; const h = 'Um instante...'; if ($('dica')._h !== h) $('dica').innerHTML = $('dica')._h = h; $('dica').classList.remove('pressa'); return; }
   if (v.fase === 'troca') { const h = `Troca do 2 · <b>${s}</b>`; if ($('dica')._h !== h) $('dica').innerHTML = $('dica')._h = h; $('dica').classList.remove('pressa'); return; }
   if (!eu) return; const d = $('dica'), c = $('tcorte'); d.classList.toggle('pressa', s <= 5);
   const h = `${v.mesa?.length ? 'Sua vez' : 'Você abre'} · <b>${s}</b>`; if (d._h !== h) d.innerHTML = d._h = h; if (c) c.textContent = s;
@@ -1352,7 +1399,7 @@ function desenharResultado(v, nos) {
     ${fim ? `<p><b>${v.placar[nos]} a ${v.placar[1 - nos]}</b>${v.gato ? ', cara de gato' : ''}</p>` : ''}
     ${cheia ? `<div class="pts"><div class="d0"><b>${v.pontos[nos]}</b>Nós</div><div class="d1"><b>${v.pontos[1 - nos]}</b>Eles</div></div>` : ''}
     ${v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: o próximo ponto vale mais 1.</p>'}
-    ${fim ? (mesa.chefe ? '<button class="b" data-a="comecar">Jogar de novo</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<p class="nota">Quem conduz a mesa pode começar outra.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.solo ? '<button class="b" data-a="seguir">Próximo ponto</button>' : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
+    ${fim ? (mesa.chefe ? '<button class="b" data-a="comecar">Jogar de novo</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<p class="nota">Quem conduz a mesa pode começar outra.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.chefe ? `<button class="b" data-a="seguir">Próximo ponto</button>${mesa.solo ? '' : '<p class="nota">Ou espere: ele começa sozinho já já.</p>'}` : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
 }
 function tocarEfeitos(v) {
   if (!v.fx || v.fx.id === fxVisto) return; const pular = fxVisto === -1; fxVisto = v.fx.id; if (pular) return;
@@ -1360,6 +1407,7 @@ function tocarEfeitos(v) {
   for (const f of v.fx.l) {
     const quem = f.l != null ? nomeDe(f.l) : '', dd = f.l != null ? f.l % 2 : f.d, t = { quem, np: f.c?.[1], carta: f.c ? (f.c[0] === 'A' ? 'ás' : f.c[0]) : '' };
     if (/^rele|^rodou/.test(f.k)) { const e = v.extras.filter(x => /Rel|Rod/.test(x.motivo)).pop(); t.sub = `${quem}: +${e ? e.n : 1} para ${dd === nos ? 'nós' : 'eles'}`; t.np = v.trunfo; }
+    if (f.k === 'revelou') t.sub = `${quem} revelou: ${v.revela ? v.revela.valor : ''} pontos para ${dd === nos ? 'nós' : 'eles'}`;
     if (f.k === 'capote') t.sub = dd === nos ? 'Eles não passaram de 30' : 'Não passamos de 30';
     if (f.k === 'gato') t.sub = dd === nos ? '4 a 0 para nós' : '4 a 0 para eles';
     if (f.k === 'tempo') { Som.toca('tempo'); aviso(f.l === meuLugar() ? 'Seu tempo acabou: caiu uma carta aleatória.' : `Acabou o tempo de ${quem}.`); continue; }
@@ -1459,7 +1507,7 @@ async function telaCheia() {
 }
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.bTela').forEach(b => b.textContent = txTela()));
 const ACOES = {
-  tela: telaCheia,
+  tela: telaCheia, revelar: () => mesa.enviar({ t: 'maiores', r: 'revelar' }), continuar: () => mesa.enviar({ t: 'maiores', r: 'continuar' }),
   emotes: () => menuFalas($('falas').hidden),
   falar(b) { const k = b.dataset.k; if (/^[qc]\d/.test(k) && k[0] !== conjunto()) return; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'); ultFala = Date.now(); k === 'as' || k === 'sete' ? mesa.enviar({ t: 'sinal', k }) : mesa.falar(k); },
   treino() { const n = pegarNome(); if (!n) return; fxVisto = 0; mesa = new MesaTreino(n, m => { mesa = m; atualizar(); }); mesa.aoFalar = falou; G2.hp = ''; mesa.v = mesa.h.S; mesa.mao = []; atualizar(); },

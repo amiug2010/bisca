@@ -2,7 +2,7 @@
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
 const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { encartar: 150, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 150, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
@@ -20,6 +20,8 @@ const FALAS = {
   corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }
 };
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
+// quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
+const meusMaiores = (S, l) => S.fase === 'maiores' && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
@@ -38,7 +40,7 @@ class Anfitriao {
   marcarPrazo() {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
-    S.dura = S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    S.dura = S.fase === 'troca' ? 4500 : S.fase === 'maiores' ? 15000 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
     if (S.fase === 'jogo' && S.rodada === 9) S.dura = 0;          // última carta desce sozinha
     const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
     S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
@@ -69,7 +71,11 @@ class Anfitriao {
       case 'jogar': ok = a.seq === S.seq && Motor.jogar(S, l, String(a.c)); break;
       case 'troca': ok = a.seq === S.seq && Motor.trocarDois(S, l); break;
       case 'sinal': return this.sinal(l, a.k);
-      case 'seguir': if (this.solo && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
+      case 'maiores':
+        if (a.r === 'revelar') ok = Motor.revelar(S, l);
+        else if (S.maiores) ok = Motor.continuar(S, l, [l, (l + 2) % 4].every(x => x === l || this.ehRobo(x) || S.maiores.ok.includes(x)));
+        break;
+      case 'seguir': if ((this.solo || chefe) && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
     if (ok) { if (['lugar', 'op'].includes(a.t)) S.seq++; this.publicar(); }
     return ok;
@@ -165,6 +171,11 @@ class Anfitriao {
       const r = [0, 1, 2, 3].find(l => this.ehRobo(l) && Motor.podeTrocar(S, l)); extra = 0;
       ms = Math.max(100, S.fim - Relogio.agora() - (r != null ? 1200 + Math.random() * 1500 : 0)); faz = () => r != null ? Motor.trocarDois(S, r) : Motor.fecharTroca(S);
     }
+    else if (S.fase === 'maiores') {                  // só robôs na dupla: eles decidem; com gente, espera a escolha
+      const d = S.maiores.d, r = this.ehRobo(d) && this.ehRobo(d + 2); extra = 0;
+      ms = r ? 2200 + Math.random() * 1500 : Math.max(100, S.fim - Relogio.agora()); faz = () => r && Math.random() < .8 ? Motor.revelar(S, d) : Motor.continuar(S, null, true);
+    }
+    else if (S.fase === 'revela') { ms = 4500; faz = () => Motor.fecharRevela(S); }
     else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }
     else if (S.fase === 'fimVaza') { ms = 1500; faz = () => Motor.recolher(S); }
     else if (S.fase === 'fimMao' && !this.solo) { ms = 9000; faz = () => Motor.novaMao(S); }
@@ -177,7 +188,7 @@ class MesaTreino {
   constructor(nome, aoMudar) {
     this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
     const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
-    this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.mao = s.maos ? [...s.maos[this.h.lugarDe('eu')]] : []; aoMudar(this); } });
+    this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); const l = this.h.lugarDe('eu'); this.mao = s.maos ? [...s.maos[l]] : []; this.maiores = meusMaiores(s, l); aoMudar(this); } });
     this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k); this.h.cochichar = (l, k) => { if (l % 2 === this.h.lugarDe('eu') % 2) this.aoFalar(l, k, true); };
   }
   get chefe() { return true; }
@@ -286,7 +297,7 @@ class MesaOnline {
     const v = this.novoV, m = this.novaMao; if (!v) return;
     const sentado = v.lugares.some(x => x && x.uid === this.uid);
     if (v.maoN !== undefined && sentado && (!m || m.seq !== v.seq)) return;
-    this.v = v; this.mao = v.maoN !== undefined && m ? m.mao : []; this.aoMudar(this);
+    this.v = v; this.mao = v.maoN !== undefined && m ? m.mao : []; this.maiores = (v.maoN !== undefined && m && m.ma) || 0; this.aoMudar(this);
     if (this.host === this.uid && !this.h) this.vigiar();
   }
   get chefe() { return this.host === this.uid; }
@@ -311,7 +322,7 @@ class MesaOnline {
   gravar(S) {
     if (!this.h && this.v) return;
     const v = Motor.visao2(S), u = { pub: null, segredo: JSON.stringify(S) };
-    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i], ...(this.coch && this.coch.l % 2 === i % 2 ? { co: this.coch } : {}) }); }); }
+    if (S.maos) { v.maoN = S.mao; S.lugares.forEach((x, i) => { if (x.uid) u['maos/' + x.uid] = JSON.stringify({ seq: S.seq, mao: S.maos[i], ...(meusMaiores(S, i) ? { ma: S.maiores.n } : {}), ...(this.coch && this.coch.l % 2 === i % 2 ? { co: this.coch } : {}) }); }); }
     u.pub = JSON.stringify(v);
     Fire.D.update(this.r(), u).catch(e => console.warn('gravar', e.message));
   }

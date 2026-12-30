@@ -32,7 +32,7 @@ const Motor = (() => {
     const primeiro = S.mao > 0 && S.ultima ? S.ultima.l : (S.carteador + 1) % 4;
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
-      monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, virou: null, inverteu: false, bateu: false,
+      monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, virou: null, maiores: null, revela: null, inverteu: false, bateu: false,
       seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], quem: '', avisos: [],
     });
     efeitos(S, []);
@@ -159,10 +159,34 @@ const Motor = (() => {
     if (fechou(S, fx)) { efeitos(S, fx); return true; }
     if (S.monte.length) for (let i = 0; i < 4; i++) S.maos[(g.l + i) % 4].push(S.monte.shift());
     if (!S.monte.length) S.vira = null;
-    if (S.rodada < 10) { S.fase = 'jogo'; S.vez = g.l; }
+    if (S.rodada < 10) {
+      S.fase = 'jogo'; S.vez = g.l;
+      // acabou o monte (3 cartas) ou sobraram 2: uma dupla está com os maiores cortes que ainda não saíram?
+      const n = S.sim ? 0 : S.rodada === 7 ? 3 : S.rodada === 8 ? 2 : 0, dono = n ? donosDosMaiores(S, n) : -1;
+      if (dono >= 0) { S.fase = 'maiores'; S.vez = null; S.maiores = { d: dono, n, ok: [] }; }
+    }
     else fimDaMao(S, fx);
     efeitos(S, fx);
     return true;
+  }
+  function donosDosMaiores(S, n) {
+    const t = S.maos.flatMap((m, l) => m.filter(c => ehTrunfo(S, c)).map(c => ({ l, c }))).sort((a, b) => forca(b.c) - forca(a.c)).slice(0, n);
+    return t.length === n && t.every(x => dupla(x.l) === dupla(t[0].l)) ? dupla(t[0].l) : -1;
+  }
+  // mostra as cartas de todo mundo; o que sobrou vai para a dupla dos maiores cortes
+  function revelar(S, l) {
+    if (S.fase !== 'maiores' || dupla(l) !== S.maiores.d) return false;
+    const d = S.maiores.d, valor = S.maos.flat().reduce((s, c) => s + pts(c), 0);
+    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela';
+    efeitos(S, [{ k: 'revelou', l, d }]); return true;
+  }
+  function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
+  // um da dupla prefere continuar; todos = já pode seguir o jogo
+  function continuar(S, l, todos) {
+    if (S.fase !== 'maiores' || (l != null && dupla(l) !== S.maiores.d)) return false;
+    if (l != null && !S.maiores.ok.includes(l)) S.maiores.ok.push(l);
+    if (todos) { S.fase = 'jogo'; S.vez = S.lider; S.maiores = null; }
+    efeitos(S, []); return true;
   }
   function fimDaMao(S, fx) {
     const [a, b] = S.pontos, d = a === b ? -1 : a > b ? 0 : 1;
@@ -183,7 +207,7 @@ const Motor = (() => {
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
   function visao(S) {
-    const { monte, maos, pontos, avisos, ...r } = S;
+    const { monte, maos, pontos, avisos, maiores, ...r } = S;
     const acabou = S.fase === 'fimMao' || S.fase === 'fimPartida';
     return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null };
   }
@@ -238,7 +262,7 @@ const Motor = (() => {
   }
   // quanto rende, para a dupla de l, jogar a carta c neste mundo imaginado
   function rende(W, l, c) {
-    const T = { ...W, maos: W.maos.map(m => m.slice()), monte: W.monte.slice(), mesa: W.mesa.slice(), placar: W.placar.slice(), pontos: W.pontos.slice(), vazas: W.vazas.slice(), extras: [], saiu: [], quem: '', fx: { id: 0, l: [] } }, meu = dupla(l);
+    const T = { ...W, sim: true, maos: W.maos.map(m => m.slice()), monte: W.monte.slice(), mesa: W.mesa.slice(), placar: W.placar.slice(), pontos: W.pontos.slice(), vazas: W.vazas.slice(), extras: [], saiu: [], quem: '', fx: { id: 0, l: [] } }, meu = dupla(l);
     jogar(T, l, c);
     while (T.fase === 'jogo' || T.fase === 'fimVaza') T.fase === 'jogo' ? jogar(T, T.vez, instinto(T, T.vez, PESOS, 1.5)) : recolher(T);
     return T.placar[meu] - T.placar[1 - meu] + (T.fase === 'fimPartida' ? (T.campeao === meu ? 1.5 : -1.5) : 0) + (T.pontos[meu] - T.pontos[1 - meu]) / 150;
@@ -326,6 +350,6 @@ const Motor = (() => {
     const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
   }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    jogar, revelar, fecharRevela, continuar, donosDosMaiores, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

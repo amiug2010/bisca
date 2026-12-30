@@ -82,6 +82,9 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .troca{position:absolute;z-index:8;left:50%;translate:-50% 0;white-space:nowrap}
 /* brilho da vez e gestos */
 #aura{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 38px 2px color-mix(in srgb,var(--botao) 34%,#0000)}#aura.on{opacity:1}
+#perigo{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:inset 0 0 70px 10px #ff2a3c}#perigo.on{animation:perigo .9s infinite}@keyframes perigo{0%,100%{opacity:.22}18%{opacity:.75}36%{opacity:.3}52%{opacity:.62}}
+.flut{position:absolute;left:0;top:0;font:400 40px/1 Shrikhand,Georgia,serif;color:var(--cor);paint-order:stroke;-webkit-text-stroke:7px #14172b;will-change:transform}.marcas{text-align:center}
+.semfx #perigo.on{animation:none;opacity:.3}.semfx .faixa{animation:none;transform:none}.semfx .faixa b{animation:none}.semfx .avesso .np{animation:none!important}.semfx .avesso .np:first-child{opacity:.35}.semfx .vira .c{animation:none}.semfx #aura{transition:none}
 #sob,#gestos{position:absolute;inset:0;pointer-events:none;overflow:hidden}#sob{z-index:1}#gestos{z-index:12}#sob svg,#gestos svg{position:absolute;left:0;top:0;overflow:visible}
 .emo.chama{background:var(--botao);color:var(--botaoInk);box-shadow:none}
 /* emotes */

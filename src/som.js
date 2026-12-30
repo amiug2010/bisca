@@ -56,6 +56,13 @@ const Som = (() => {
     faca: t => { chiado(t, .26, 700, 5200, .45, 1.6); chiado(t + .34, .24, 5200, 800, .4, 1.6); [3100, 4650].forEach(f => nota(t + .08, f, .5, .035, 'sine')); },
     tapa: t => { batidaMesa(t + .2); grave(t + .2, .85, .35); chiado(t + .2, .1, 2600, 500, .8, .5); nota(t + .3, 90, .3, .3, 'sine', 50); },
     tapinha: t => { [.2, .86].forEach((d, i) => { nota(t + d, i ? 240 : 170, .09, .45, 'sine', 90); chiado(t + d, .05, i ? 2600 : 1700, 600, .32, .7); }); },
+    pancada1: t => { nota(t, 150, .1, .4, 'sine', 70); chiado(t, .05, 1200, 400, .22, .8); },
+    pancada2: t => { nota(t, 135, .16, .7, 'sine', 55); chiado(t, .07, 1500, 350, .42, .7); },
+    pancada3: t => { grave(t, .95, .4); chiado(t, .12, 2400, 300, .65, .6); nota(t + .02, 1250, .3, .06, 'sine', 900); },
+    coracao: t => { nota(t, 72, .15, .55, 'sine', 42); nota(t + .19, 62, .18, .42, 'sine', 38); },
+    moeda: t => { nota(t, 988, .08, .16, 'square', 988, 4000); nota(t + .08, 1319, .32, .16, 'square', 1319, 4000); },
+    decisivo: t => { grave(t, .8, .6); metal(t + .05, [196, 294], .35, .1); metal(t + .42, [220, 330], .9, .11); },
+    embalo: t => { [392, 494, 587, 784].forEach((f, i) => nota(t + i * .07, f, .2, .17, 'square', f, 2200)); chiado(t, .6, 400, 2600, .22, .7); },
     cortar: t => espada(t, .25),
     cortarAlto: t => { espada(t, .5); espada(t + .09, .3); batidaMesa(t + .06); },
     encarte: t => { batidaMesa(t); nota(t + .06, 392, .18, .2, 'square', 392, 1800); nota(t + .16, 523, .18, .2, 'square', 523, 1800); nota(t + .26, 784, .45, .22, 'square', 784, 2200); },
@@ -68,6 +75,7 @@ const Som = (() => {
     revelou: t => { T.cartas(t); metal(t + .1, [392, 494, 587], .25, .1); metal(t + .4, [523, 659, 784], .9, .1); },
     capote: t => { [440, 415, 392, 370].forEach((f, i) => metal(t + i * .24, [f * .75, f], i === 3 ? .9 : .2, .1)); grave(t + .72, .8); },
     fimMao: t => { nota(t, 392, .2, .2); nota(t + .14, 523, .4, .2); },
+    perdeu: t => { [392, 370, 330, 262].forEach((f, i) => nota(t + i * .24, f, .34, .2, 'triangle')); grave(t + .72, .5, .8); },
     campeao: t => { metal(t, [392, 494], .15, .1); metal(t + .18, [392, 494], .15, .1); metal(t + .36, [523, 659, 784], 1.2, .11); fogos(t + .8, 3); },
   };
   T.releFundoCopasGato = t => { T.releFundoCopas(t); miado(t + 3.4, 1, 1, .6); miado(t + 4.5, 1.3, .6, .5); miado(t + 5.1, .8, 1.3, .6); fogos(t + 3.8, 6); metal(t + 4.6, [392, 523, 659, 784, 1047], 2.2, .09); };

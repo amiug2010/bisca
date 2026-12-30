@@ -1,0 +1,12 @@
+// mede quadros e travadinhas num celular simulado (processador 6x mais lento)
+const {chromium}=require('/home/claude/tools/node_modules/playwright');(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const c=await b.newContext({viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.stack));
+await p.goto('file:///home/claude/bisca/index.html');const cd=await c.newCDPSession(p);await cd.send('Emulation.setCPUThrottlingRate',{rate:+process.argv[2]||6});await cd.send('Performance.enable');
+const met=async()=>Object.fromEntries((await cd.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
+await p.evaluate(()=>{window.Q=[];window.LT=[];let a=performance.now();(function f(t){Q.push(t-a);a=t;requestAnimationFrame(f)})(a);new PerformanceObserver(l=>l.getEntries().forEach(e=>LT.push(Math.round(e.duration)))).observe({entryTypes:['longtask']})});
+const mede=async(nome,ms,faz)=>{const m0=await met();await p.evaluate(()=>{Q.length=0;LT.length=0});await faz();await p.waitForTimeout(ms);const m1=await met();const r=await p.evaluate(()=>{const q=Q.slice(1).sort((a,b)=>a-b);return{fps:Math.round(1000*q.length/q.reduce((s,x)=>s+x,0)),pior:Math.round(q[q.length-1]),lentos:q.filter(x=>x>34).length,longas:LT.length,somaLongas:LT.reduce((s,x)=>s+x,0),maior:Math.max(0,...LT)}});
+ console.log(nome.padEnd(26),JSON.stringify(r),'script',(m1.ScriptDuration-m0.ScriptDuration).toFixed(2),'layout',(m1.LayoutDuration-m0.LayoutDuration).toFixed(2),'estilo',(m1.RecalcStyleDuration-m0.RecalcStyleDuration).toFixed(2))};
+await p.fill('#nome','Jose');await mede('entrar no lobby',900,()=>p.click('[data-a=treino]'));
+await mede('jogo com robôs, 40 s',40000,async()=>{await p.click('[data-a=comecar]');await p.evaluate(()=>setInterval(()=>{const v=mesa.v;if(v.fase==='jogo'&&v.vez===0&&!enviada&&mesa.h.pausado!==true){const o=Motor.permitidas({...v,maos:{0:mesa.mao}},0);mesa.enviar({t:'jogar',c:o[0]})}else if(v.fase==='corte'&&v.cortador===0)mesa.enviar({t:'corte',pos:20});else if(v.fase==='fimMao')mesa.enviar({t:'seguir'})},300))});
+await p.evaluate(()=>mesa.h.pausar(true));await p.waitForTimeout(800);
+for(const [k,ms] of [['cortar',500],['encarte',1300],['rele',2300],['releCopas',4500],['gato',5000],['releFundoCopasGato',8500]])await mede('efeito '+k,ms,()=>p.evaluate(k=>Efeitos.toca(k,{quem:'Zeca',np:'p',carta:'7',sub:'x'}),k));
+await mede('abrir pausa',700,()=>p.click('[data-a=pausa]'));await b.close()})()

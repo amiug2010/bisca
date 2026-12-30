@@ -283,7 +283,7 @@ const Motor = (() => {
     return t === 'bisca' ? f.filter(c => pts(c) && pts(c) === Math.max(...v)) : f.filter(c => pts(c) === Math.min(...v) && pts(c) < 10);
   }
   // o que l, que está na vez, deve jogar, pelo que o parceiro p enxerga (sem ver a mão de l)
-  const joga = (S, l, so) => temRede(S) ? robo2(S, l, 90, 260, so) : robo(S, l, 90, 260, so);   // o robô do jogo
+  const joga = (S, l, so, ms = 90) => temRede(S) ? robo2(S, l, ms, 400, so) : robo(S, l, ms, 400, so);   // o robô do jogo
   function conselho(S, p, ms = 90) {
     const l = S.vez, s = { corte: 0, bisca: 0, lixo: 0 }, n = { corte: 0, bisca: 0, lixo: 0 };
     mundos(S, p, ms, 160, W => {

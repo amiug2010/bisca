@@ -2,7 +2,7 @@
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
 const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { encartar: 150, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
@@ -22,6 +22,33 @@ const FALAS = {
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 // quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
 const meusMaiores = (S, l) => S.fase === 'jogo' && S.maiores && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
+// ----- a cabeça dos robôs: roda num trabalhador à parte, para a tela não engasgar enquanto eles pensam -----
+const Cabeca = {
+  contas: {
+    joga: (S, l, so, folga) => Motor.joga(S, l, so, folga ? 220 : 90),
+    conselho: (S, p) => Motor.conselho(S, p, 80),
+    papo: (S, l) => Motor.obvio(S, l) ? null : Motor.conselho(S, (l + 2) % 4, 60),
+  },
+  n: 0, espera: {},
+  ligar() {
+    if (this.w !== undefined) return; this.w = null;
+    try {
+      const fonte = document.getElementById('motor').textContent + `\nconst C = { ${Object.entries(this.contas).map(([k, f]) => `${k}: ${f}`).join(', ')} };\nonmessage = e => { const [n, k, a] = e.data; postMessage([n, C[k](...a)]); };`;
+      const u = URL.createObjectURL(new Blob([fonte], { type: 'text/javascript' })), w = new Worker(u);
+      w.onmessage = e => { const [n, r] = e.data, f = this.espera[n]; delete this.espera[n]; f && f(r); };
+      w.onerror = () => { this.w = null; for (const n in this.espera) this.espera[n](undefined, true); this.espera = {}; };
+      this.w = w;
+    } catch { this.w = null; }
+  },
+  pede(k, ...a) {
+    this.ligar(); if (!this.w) return Promise.resolve(this.contas[k](...a));
+    return new Promise(ok => {
+      const n = ++this.n, aqui = () => { delete this.espera[n]; ok(this.contas[k](...a)); }, t = setTimeout(aqui, 2500);   // não respondeu: pensa aqui mesmo
+      this.espera[n] = (r, falhou) => { clearTimeout(t); falhou ? aqui() : ok(r); };
+      this.w.postMessage([n, k, a]);
+    });
+  },
+};
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
@@ -103,14 +130,17 @@ class Anfitriao {
       const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
       this.jogarLogo(1300);
-    } else if (k === 'c8' && dele) { const c = Motor.joga(S, p); this.ordem = { ch: S.chPrazo, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 650); this.jogarLogo(2200); }
-    else if (k === 'q8' && S.vez === l) this.diz(p, MANDA[Motor.conselho(S, p)], 700);
+    } else if (k === 'c8' && dele) {
+      const ch = S.chPrazo; this.jogarLogo(2600);
+      Cabeca.pede('joga', S, p, null, true).then(c => { if (this.S.chPrazo !== ch || this.parado) return; this.ordem = { ch, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 450); });
+    }
+    else if (k === 'q8' && S.vez === l) { const ch = S.chPrazo; Cabeca.pede('conselho', S, p).then(q => { if (this.S.chPrazo === ch) this.diz(p, MANDA[q], 550); }); }
     else if (f.q) this.diz(p, this.responder(p, f), 700);
   }
   responder(p, f) { const t = f.q.find(t => this.S.maos[p].some(c => Motor.tipo(this.S, c) === t)); return f.q.length === 1 ? (t ? 'sim' : 'nao') : t || 'nada'; }
   // dois robôs em dupla combinando a jogada de l; devolve quanto tempo a conversa leva
-  papo(l, at) {
-    const S = this.S, p = (l + 2) % 4, r = Math.random(), quer = Motor.conselho(S, p, 50), cartas = Motor.doTipo(S, l, quer);
+  papo(l, at, quer) {
+    const S = this.S, p = (l + 2) % 4, r = Math.random(), cartas = Motor.doTipo(S, l, quer);
     if (r < .4) { this.diz(l, 'q8', at + 300); this.diz(p, MANDA[quer], at + 1500); }
     else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 1900; }
     else { const k = ['q1', 'q2', 'q5'][Math.random() * 3 | 0]; this.diz(l, k, at + 300); this.diz(p, this.responder(p, FALAS[k]), at + 1500); return 2900; }
@@ -133,7 +163,12 @@ class Anfitriao {
   }
   jogarRobo(l) {
     const S = this.S, o = this.ordem && this.ordem.ch === S.chPrazo ? this.ordem.cartas.filter(c => !Motor.trava(S, l, c) && S.maos[l].includes(c)) : null; this.ordem = null;
-    Motor.jogar(S, l, Motor.joga(S, l, o));
+    const ch = this.pensando = S.chPrazo;
+    Cabeca.pede('joga', S, l, o, true).then(c => {
+      if (this.pensando === ch) this.pensando = ''; if (this.parado || this.S !== S || S.chPrazo !== ch) return;
+      if (this.pausado) return;                                      // ao voltar da pausa ele pensa de novo
+      if (Motor.jogar(S, l, c)) this.publicar();
+    });
   }
   cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
   comecar() {
@@ -155,7 +190,13 @@ class Anfitriao {
     else if (j && S.fase === 'jogo') {
       if (S.fim && S.dura === 7000) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
-        if (this.papoCh !== S.chPrazo) { this.papoCh = S.chPrazo; this.papoAte = Math.random() < .55 && !Motor.obvio(S, vezDe) ? Relogio.agora() + extra + this.papo(vezDe, extra) : 0; }
+        if (this.papoCh !== S.chPrazo) {
+          const ch = this.papoCh = S.chPrazo, desde = Relogio.agora() + extra; this.papoAte = 0;
+          if (Math.random() < .55) Cabeca.pede('papo', S, vezDe).then(q => {
+            if (!q || this.parado || this.pausado || this.S !== S || S.chPrazo !== ch || this.pensando === ch) return;
+            const at = Math.max(0, desde - Relogio.agora()); this.papoAte = Relogio.agora() + at + this.papo(vezDe, at, q); this.dirigir();
+          });
+        }
         if (this.papoAte) { espera = Math.max(400, this.papoAte - Relogio.agora()); extra = 0; }
       }
     }
@@ -183,7 +224,8 @@ class Anfitriao {
     else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }
     else if (S.fase === 'fimVaza') { ms = 1500; faz = () => Motor.recolher(S); }
     else if (S.fase === 'fimMao' && !this.solo) { ms = 9000; faz = () => Motor.novaMao(S); }
-    if (faz) this.t = setTimeout(() => { faz(); this.publicar(); }, ms + extra);
+    if (S.fase === 'jogo' && this.pensando === S.chPrazo) return;      // já está pensando nesta jogada
+    if (faz) this.t = setTimeout(() => { if (S.fase === 'jogo' && !aqui) return faz(); faz(); this.publicar(); }, ms + extra);
   }
 }
 

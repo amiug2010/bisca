@@ -6,7 +6,7 @@ const Motor = (() => {
   const FORCA = ['2', '3', '4', '5', '6', 'Q', 'J', 'K', '7', 'A'];
   const PONTOS = { A: 11, 7: 10, K: 4, J: 3, Q: 2 };
   const AVESSO = { p: 'e', e: 'p', c: 'o', o: 'c' };
-  const OPCOES = { asPreso: true, trocaDois: true, copasVitoria: false };
+  const OPCOES = { asPreso: true, trocaDois: true, copasVitoria: false, verMao: false };
   const val = c => c[0], np = c => c[1], pts = c => PONTOS[c[0]] || 0, forca = c => FORCA.indexOf(c[0]);
   const dupla = l => l % 2;
   const alto = c => val(c) === '7' || val(c) === 'A';
@@ -28,8 +28,7 @@ const Motor = (() => {
   }
   function novaMao(S, rnd = sorteio) {
     if (S.mao > 0) S.carteador = (S.carteador + 1) % 4;
-    // quem levou a última rodada recebe a primeira carta (e abre); na primeira mão, quem está depois do carteador
-    const primeiro = S.mao > 0 && S.ultima ? S.ultima.l : (S.carteador + 1) % 4;
+    const primeiro = (S.carteador + 1) % 4;     // quem abre (e recebe a primeira carta) é o parceiro de quem corta
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
       monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, virou: null, maiores: null, revela: null, inverteu: false, bateu: false,
@@ -64,8 +63,17 @@ const Motor = (() => {
     // com a troca do 2 ligada, há um tempinho para trocar antes da primeira carta
     S.fase = S.op.trocaDois && S.vira && !S.inverteu && val(S.vira) !== '2' ? 'troca' : 'jogo';
     if (S.fase === 'troca') S.vez = null;
+    espiar(S);
     efeitos(S, [{ k: 'cartas' }]);
   }
+
+  // opção da mesa: cada um vê a mão do parceiro por uns segundos, antes da primeira carta e quando o monte acaba
+  function espiar(S) {
+    if (!S.op.verMao || S.sim) return; S.depois = S.fase; S.fase = 'espia'; S.vez = null;
+    // os robôs também guardam o que viram; cada dupla só sabe da própria
+    S.avisos = (S.avisos || []).filter(a => a.pub).concat(S.maos.flatMap((m, l) => m.map(c => ({ l, c, pub: false }))).filter(a => !S.avisos.some(b => b.pub && b.c === a.c)));
+  }
+  function fecharEspia(S) { if (S.fase !== 'espia') return false; S.fase = S.depois; S.vez = S.fase === 'jogo' ? S.lider : null; efeitos(S, []); return true; }
 
   // ----- jogadas -----
   const ehTrunfo = (S, c) => np(c) === S.trunfo;
@@ -128,7 +136,7 @@ const Motor = (() => {
     if (fechou(S, fx)) { efeitos(S, fx); return true; }
     if (S.mesa.length < 4) S.vez = (l + 1) % 4;
     else { S.vez = null; S.fase = 'fimVaza'; }
-    efeitos(S, fx);
+    verMaiores(S); efeitos(S, fx);
     return true;
   }
   function trocarDois(S, l) {
@@ -161,13 +169,22 @@ const Motor = (() => {
     if (!S.monte.length) S.vira = null;
     if (S.rodada < 10) {
       S.fase = 'jogo'; S.vez = g.l;
-      // acabou o monte (3 cartas) ou sobraram 2: uma dupla está com os maiores cortes que ainda não saíram?
-      const n = S.sim ? 0 : S.rodada === 7 ? 3 : S.rodada === 8 ? 2 : 0, dono = n ? donosDosMaiores(S, n) : -1;
-      S.maiores = dono >= 0 ? { d: dono, n, ok: [] } : null;       // vale até o fim desta rodada; o jogo não para
+      S.maiores = null; verMaiores(S); if (S.rodada === 7) espiar(S);
     }
     else fimDaMao(S, fx);
     efeitos(S, fx);
     return true;
+  }
+  // acabou o monte (3 cartas) ou sobraram 2: uma dupla está com os maiores cortes que ainda não saíram?
+  // confere de novo a cada carta, porque um corte grande que sai muda quem tem os maiores. Vale até o fim da rodada; o jogo não para
+  function verMaiores(S) {
+    const n = S.sim || S.maiores || S.fase !== 'jogo' ? 0 : S.rodada === 7 ? 3 : S.rodada === 8 ? 2 : 0, d = n ? donosDosMaiores(S, n) : -1; if (d < 0) return;
+    if (S.mesa.length) {                         // com carta na mesa, a dupla ainda precisa poder levar esta rodada
+      const v = vencendo(S); let leva = dupla(v.l) === d;
+      for (let i = S.mesa.length; i < 4; i++) { const l = (S.lider + i) % 4; if (dupla(l) === d && S.maos[l].some(c => ehTrunfo(S, c) && ganha(S, c, v.c) && !travaSimples(S, c, i))) leva = true; }
+      if (!leva) return;
+    }
+    S.maiores = { d, n, ok: [] };
   }
   function donosDosMaiores(S, n) {
     const t = S.maos.flatMap((m, l) => m.filter(c => ehTrunfo(S, c)).map(c => ({ l, c }))).sort((a, b) => forca(b.c) - forca(a.c)).slice(0, n);
@@ -240,7 +257,7 @@ const Motor = (() => {
   // Jogada pensada: lembra o que já saiu, imagina muitas distribuições possíveis das cartas
   // que não viu, joga cada uma até o fim e escolhe a carta que mais rende. Não espia a mão de ninguém.
   function mundos(S, eu, ms, maximo, faz) {
-    const vi = new Set([...S.saiu, ...S.maos[eu]]), fixos = [];
+    const vi = new Set([...S.saiu, ...S.maos[eu]]), fixos = []; if (S.vira) vi.add(S.vira);
     // o que todo mundo viu (quem pegou a virada) e os avisos de "ás" e "sete" que eu pude ouvir
     for (const a of [S.trocou, ...(S.avisos || []).filter(a => a.pub || dupla(a.l) === dupla(eu))]) if (a && a.l !== eu && !vi.has(a.c) && !fixos.some(f => f.c === a.c)) fixos.push(a);
     if (S.vira) vi.add(S.vira); fixos.forEach(f => vi.add(f.c));
@@ -311,7 +328,7 @@ const Motor = (() => {
     if (S.vira) { x[40 + id(S.vira)] = 0; x[80 + id(S.vira)] = 1; }
     for (const j of S.mesa) x[80 + 40 * rel(j.l) + id(j.c)] = 1;
     for (let i = 0; i < feitas; i++) x[240 + 40 * rel(+S.quem[i]) + id(S.saiu[i])] = 1;
-    for (const a of [S.trocou, ...(S.avisos || []).filter(a => a.pub || dupla(a.l) === meu)]) if (a && a.l !== l && !S.saiu.includes(a.c)) x[390 + 10 * rel(a.l) + forca(a.c)] = 1;
+    for (const a of [S.trocou, ...(S.avisos || []).filter(a => a.pub || dupla(a.l) === meu)]) if (a && a.l !== l && np(a.c) === S.trunfo && a.c !== S.vira && !S.saiu.includes(a.c)) x[390 + 10 * rel(a.l) + forca(a.c)] = 1;
     const g = [0, 0]; for (const e of S.extras) g[e.d] += e.n;
     x[430 + S.rodada] = 1; x[440] = S.pontos[meu] / 120; x[441] = S.pontos[1 - meu] / 120; x[442] = +(S.trunfo === 'c'); x[443] = +S.seteSaiu; x[444] = Math.min(2, S.acumula || 0) / 2; x[445] = S.mesa.length / 3; x[446] = g[meu] / 4; x[447] = g[1 - meu] / 4;
     return { x, id };
@@ -345,6 +362,6 @@ const Motor = (() => {
     const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
   }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, revelar, fecharRevela, continuar, donosDosMaiores, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    jogar, revelar, fecharRevela, continuar, donosDosMaiores, fecharEspia, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

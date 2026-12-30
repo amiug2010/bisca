@@ -32,7 +32,7 @@ const Motor = (() => {
     const primeiro = S.mao > 0 && S.ultima ? S.ultima.l : (S.carteador + 1) % 4;
     Object.assign(S, {
       fase: 'corte', mao: S.mao + 1, cortador: (S.carteador + 3) % 4, vez: null,
-      monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, inverteu: false, bateu: false,
+      monte: embaralhar(rnd), maos: [[], [], [], []], mesa: [], trunfo: null, vira: null, virou: null, inverteu: false, bateu: false,
       seteSaiu: false, rodada: 0, lider: null, pontos: [0, 0], vazas: [0, 0], ultima: null, resumo: null, extras: [], trocou: false, primeiro, saiu: [], quem: '', avisos: [],
     });
     efeitos(S, []);
@@ -52,7 +52,8 @@ const Motor = (() => {
     const r = S.monte.slice(pos).concat(S.monte.slice(0, pos));
     S.vira = r[0]; S.monte = r.slice(1).concat(r[0]);
     S.inverteu = alto(S.vira);                // saiu 7 ou ás: o trunfo é o naipe ao avesso
-    S.trunfo = S.inverteu ? AVESSO[np(S.vira)] : np(S.vira);
+    S.trunfo = S.inverteu ? AVESSO[np(S.vira)] : np(S.vira); S.virou = S.vira;
+    if (S.inverteu) { S.vira = null; S.monte = embaralhar(); }     // o 7 ou o ás volta para dentro do monte, que é embaralhado de novo
     S.fase = 'virada';
     efeitos(S, [{ k: S.inverteu ? 'viradaAvesso' : 'virada', l }]);
     return true;

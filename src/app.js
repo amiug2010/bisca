@@ -32,13 +32,13 @@ const htmlAjustes = () => `<h3>Estilo das cartas</h3>${htmlEstilos()}
 const LISTAFX = [['encartar', 'Encartar'], ['cortar', 'Cortar'], ['cortarAlto', 'Cortar com 7 ou ás'], ['encarte', 'Encartar com 7 ou ás'], ['rele', 'Relé'], ['releFundo', 'Relé de fundo'], ['releCopas', 'Relé de copas'], ['gato', 'Cara de gato'], ['releFundoCopas', 'Relé de fundo de copas'], ['releFundoCopasGato', 'Relé de fundo de copas e cara de gato']];
 const JANELAS = {
   ajustes: () => `${topo('Ajustes')}${htmlAjustes()}<h3>Ver os efeitos, do mais fraco ao mais forte</h3><div class="efs">${LISTAFX.map(([k, n]) => `<button data-a="verfx" data-k="${k}">${n}</button>`).join('')}</div>`,
-  pausa: () => `${topo(mesa && mesa.solo ? 'Jogo pausado' : 'Pausa')}${mesa && !mesa.solo ? '<p class="nota">A mesa online continua rodando. Você tem 15 segundos para jogar; depois disso, cai uma carta aleatória.</p>' : ''}${htmlAjustes()}
-    <div class="pilha" style="margin-top:20px"><button class="b" data-a="fechar">Continuar</button><button class="b s" data-a="regras">Regras</button><button class="b s" data-a="sair">Sair da mesa</button></div>`,
+  pausa: () => `${topo(mesa && mesa.solo ? 'Jogo pausado' : 'Pausa')}${mesa && !mesa.solo ? '<p class="nota">A mesa online continua rodando. Você tem 30 segundos para jogar; depois disso, cai uma carta aleatória.</p>' : ''}${htmlAjustes()}
+    <div class="pilha" style="margin-top:20px"><button class="b" data-a="fechar">Continuar</button><button class="b s bTela" data-a="tela">${txTela()}</button><button class="b s" data-a="regras">Regras</button><button class="b s" data-a="sair">Sair da mesa</button></div>`,
   regras: () => `${topo('Regras')}<div class="regras"><p>Duas duplas, 3 cartas na mão, baralho sem 8, 9 e 10. Ganha o ponto quem passar de 60. A partida vai a 4.</p>
     <h3>Força e valor</h3><p>Ás 11, sete 10, rei 4, valete 3, dama 2. As outras não valem nada: 6, 5, 4, 3 e 2, nessa ordem.</p>
     <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Ganhar o ponto</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
-    <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa.</li><li>Quem recebeu o 2 de trunfo pode trocar pela carta virada, só antes da primeira carta ser jogada.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 15 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li></ul>
+    <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa. A carta volta para dentro do monte, que é embaralhado de novo.</li><li>Quem recebeu o 2 de trunfo pode trocar pela carta virada, só antes da primeira carta ser jogada.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -63,13 +63,13 @@ function desenharInicio(erro) {
     ${conf ? '' : '<p class="nota">O modo online aparece aqui quando o Firebase estiver configurado.</p>'}${erro ? `<p role="alert"><b>${esc(erro)}</b></p>` : ''}`;
 }
 function pegarNome() { const n = $('nome').value.trim().slice(0, 14); if (!n) { aviso('Escreva seu nome primeiro.'); $('nome').focus(); return null; } Loja.guardar('nome', n); return n; }
-const ERROS = { naoexiste: 'Essa mesa não existe. Confira o código.', tempo: 'O servidor não respondeu. Confira a internet e tente de novo.' };
+const ERROS = { fechada: 'Essa mesa fechou: ficou um minuto sem ninguém.', naoexiste: 'Essa mesa não existe. Confira o código.', tempo: 'O servidor não respondeu. Confira a internet e tente de novo.' };
 async function online(faz) {
   const nome = pegarNome(); if (!nome) return;
   const bs = $('entrada').querySelectorAll('button'); bs.forEach(b => b.disabled = true); aviso('Conectando...');
-  const m = new MesaOnline(nome, x => { if (mesa === x) atualizar(); }, aviso); m.aoFalar = falou; m.aoFechar = () => { mesa = null; desenharInicio(); };
+  const m = new MesaOnline(nome, x => { if (mesa === x) atualizar(); }, aviso); m.aoFalar = falou; m.aoFechar = () => { calar(); limparCartas(); Efeitos.limpar(); janela = null; $('janela').hidden = true; mesa = null; desenharInicio(m.motivo); };
   try { mesa = m; fxVisto = -1; await faz(m); atualizar(); }
-  catch (e) { console.warn(e); m.saiu = true; m.largar(); m.soltar.forEach(f => f()); mesa = null; if (e.message === 'naoexiste') Loja.guardar('mesa', ''); desenharInicio(ERROS[e.message] || (/PERMISSION/i.test(e.message + e.code) ? 'O banco recusou o acesso. Confira as regras do Firebase.' : /auth/.test(e.code || '') ? 'O login anônimo está desligado no Firebase.' : 'Não deu para conectar. Tente de novo.')); }
+  catch (e) { console.warn(e); m.saiu = true; m.largar(); m.soltar.forEach(f => f()); mesa = null; if (/naoexiste|fechada/.test(e.message)) Loja.guardar('mesa', ''); desenharInicio(ERROS[e.message] || (/PERMISSION/i.test(e.message + e.code) ? 'O banco recusou o acesso. Confira as regras do Firebase.' : /auth/.test(e.code || '') ? 'O login anônimo está desligado no Firebase.' : 'Não deu para conectar. Tente de novo.')); }
 }
 function sairDaMesa() { calar(); if (mesa) mesa.sair(); mesa = null; janela = null; $('janela').hidden = true; Efeitos.limpar(); limparCartas(); if (location.search) history.replaceState(null, '', location.pathname); desenharInicio(); }
 
@@ -80,7 +80,7 @@ function desenharLobby() {
   const chefe = mesa.chefe, n = v.lugares.filter(Boolean).length, rol = $('lobby').scrollTop, est = $('lobby').querySelector('.estilos')?.scrollLeft || 0;
   const lug = i => { const x = v.lugares[i], on = x && (mesa.solo || x.uid === mesa.uid || mesa.jog[x.uid]?.on); return x ? `<div class="lug l${i} d${i % 2}" style="text-align:center">${esc(x.nome)}<small>${x.uid === mesa.uid ? 'você' : on ? 'na mesa' : 'caiu'}</small></div>` : `<button class="lug v l${i} d${i % 2}" data-a="lugar" data-n="${i}">Livre<small>sentar</small></button>`; };
   const OP = [['asPreso', 'Ás preso', 'O ás de trunfo só sai depois do 7.'], ['trocaDois', 'Trocar o 2 pela virada', 'Só antes da primeira carta ser jogada.'], ['copasVitoria', 'Ponto em copas vale 2', 'Fora isso, ganhar o ponto vale 1.']];
-  $('lobbyMeio').innerHTML = `<div class="topo"><button class="lk" data-a="sairja">Sair</button><button class="lk" data-a="ajustes">Ajustes</button></div>
+  $('lobbyMeio').innerHTML = `<div class="topo"><button class="lk" data-a="sairja">Sair</button><button class="lk bTela" data-a="tela">${txTela()}</button><button class="lk" data-a="ajustes">Ajustes</button></div>
     ${mesa.solo ? '<h2>Mesa de treino</h2>' : `<div class="caixa pilha"><div class="cod"><div><span class="nota">Código da mesa</span><br><b>${mesa.cod}</b></div><button class="b" data-a="convidar">Convidar</button></div></div>`}
     <div class="caixa"><div class="mesinha"><i>${n === 4 ? 'Mesa completa' : 'Lugar livre<br>vira robô'}</i>${[0, 1, 2, 3].map(lug).join('')}</div></div>
     ${chefe ? '<button class="b" data-a="comecar">Começar</button>' : `<p style="text-align:center;font-weight:700">Esperando ${esc(v.lugares.find(x => x && x.uid === mesa.host)?.nome || 'o dono da mesa')} começar</p>`}
@@ -138,7 +138,7 @@ function desenharJogo() {
   for (let l = 0; l < 4; l++) { const q = rel(l); if (!q || !jogando) continue; const n = v.nMaos[l], [x, y] = G.lug[q];
     for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2; if (q === 2) por(`v${l}${i}`, null, x + o * G.cw * .36, y + (G.deitado ? 18 : 28), o * -7 + 180, .52, 2 + i, [mx, my, 0, ms, entrega(l, i)]); else por(`v${l}${i}`, null, x, y + (q === 1 ? 1 : -1) * o * G.cw * .34 + G.cw * .62, (q === 1 ? -90 : 90) + o * 7, .52, 2 + i, [mx, my, 0, ms, entrega(l, i)]); } }
   // minha mão
-  const minhaVez = v.fase === 'jogo' && v.vez === eu, passo = G.cw * (G.deitado ? 1.03 : .97);
+  const minhaVez = v.fase === 'jogo' && v.vez === eu && v.rodada < 9, passo = G.cw * (G.deitado ? 1.03 : .97);
   if (enviada && (enviada.seq !== v.seq || !mao.includes(enviada.c))) enviada = null;
   mao.forEach((c, i) => {
     const o = i - (mao.length - 1) / 2, pr = minhaVez && Motor.trava(S, eu, c), sub = enviada?.c === c;
@@ -189,10 +189,10 @@ function desenharCorte(v, eu) {
   if (ch === chCorte) return; chCorte = ch; c.hidden = !ch; if (!ch) return;
   const extra = v.acumula ? `<p><b>Este ponto vale mais ${v.acumula}, pelo empate.</b></p>` : '';
   if (v.fase === 'corte') {
-    c.innerHTML = meu ? `<div class="caixa"><h2>Você corta</h2><p>Toque no ponto do baralho onde quer cortar, ou bata copas. Tempo: <b id="tcorte">15</b></p>${extra}<div class="baralho" id="baralho" role="slider" tabindex="0" aria-label="Ponto do corte" aria-valuemin="1" aria-valuemax="39" aria-valuenow="20">${[...Array(20)].map((_, i) => `<div class="c" style="left:calc((100% - 68px)*${i / 19})">${Baralhos.svg(null, Loja.estilo)}</div>`).join('')}</div><button class="b" data-a="copas">Bater copas ${Baralhos.icone('c').replace('class="np verm', 'style="fill:currentColor" class="np')}</button></div>`
+    c.innerHTML = meu ? `<div class="caixa"><h2>Você corta</h2><p>Toque no ponto do baralho onde quer cortar, ou bata copas. Tempo: <b id="tcorte">30</b></p>${extra}<div class="baralho" id="baralho" role="slider" tabindex="0" aria-label="Ponto do corte" aria-valuemin="1" aria-valuemax="39" aria-valuenow="20">${[...Array(20)].map((_, i) => `<div class="c" style="left:calc((100% - 68px)*${i / 19})">${Baralhos.svg(null, Loja.estilo)}</div>`).join('')}</div><button class="b" data-a="copas">Bater copas ${Baralhos.icone('c').replace('class="np verm', 'style="fill:currentColor" class="np')}</button></div>`
       : `<div class="caixa"><h2>${esc(nomeDe(v.cortador))} vai cortar</h2><p>Ponto ${v.mao}. ${esc(nomeDe(v.carteador))} dá as cartas.</p>${extra}</div>`;
   } else c.innerHTML = `<div class="caixa vira">${v.bateu ? `<div style="font-size:92px;line-height:1">${Baralhos.icone('c')}</div><h2>Trunfo é copas</h2><p>${esc(nomeDe(v.cortador))} bateu copas.</p>`
-      : `${carta(v.vira)}${v.inverteu ? `<div class="avesso" aria-hidden="true">${Baralhos.icone(v.vira[1])}<span class="letra" style="font-size:22px">vira</span>${Baralhos.icone(v.trunfo)}</div>` : ''}<h2>Trunfo é ${Baralhos.NOME[v.trunfo]}</h2>${v.inverteu ? `<p>Saiu ${Baralhos.nome(v.vira).toLowerCase()} no corte: o naipe virou ao avesso.</p>` : ''}`}</div>`;
+      : `${carta(v.virou)}${v.inverteu ? `<div class="avesso" aria-hidden="true">${Baralhos.icone(v.virou[1])}<span class="letra" style="font-size:22px">vira</span>${Baralhos.icone(v.trunfo)}</div>` : ''}<h2>Trunfo é ${Baralhos.NOME[v.trunfo]}</h2>${v.inverteu ? `<p>Saiu ${Baralhos.nome(v.virou).toLowerCase()} no corte: a carta volta para o monte, embaralha de novo e o naipe vira ao avesso.</p>` : ''}`}</div>`;
 }
 let chRes = '';
 function desenharResultado(v, nos) {
@@ -272,21 +272,21 @@ const Gestos = (() => {
 // ----- emotes -----
 let pergunta = null, ultFala = 0; const tmBalao = [];
 // na minha vez eu pergunto; na vez da dupla eu peço
-const conjunto = () => mesa.v.fase !== 'jogo' ? '' : mesa.v.vez === meuLugar() ? 'q' : mesa.v.vez === (meuLugar() + 2) % 4 ? 'c' : '';
+const conjunto = () => mesa.v.fase !== 'jogo' || mesa.v.rodada === 9 ? '' : mesa.v.vez === meuLugar() ? 'q' : mesa.v.vez === (meuLugar() + 2) % 4 ? 'c' : '';
 function menuFalas(ab) {
   const d = $('falas'); if (d.hidden === !ab) return; $('emo').setAttribute('aria-expanded', ab); d.hidden = !ab; mesa && mesa.pausar(ab); if (ab) { d.dataset.cj = '?'; montarFalas(); }
 }
 function montarFalas() {
   const d = $('falas'), cj = conjunto(), t = mesa.v.trunfo, tenho = { as: mesa.mao.includes('A' + t), sete: mesa.mao.includes('7' + t) }, ch = cj + +tenho.as + +tenho.sete; if (d.hidden || d.dataset.cj === ch) return; d.dataset.cj = ch;
   const bt = (ks, off) => ks.map(k => `<button data-a="falar" data-k="${k}"${off ? ' disabled' : ''}${FALAS[k].t.length > 22 || k === 'c5' ? ' class="larga"' : ''}>${FALAS[k].e ? FALAS[k].e + ' ' : ''}${FALAS[k].t}</button>`).join('');
-  d.innerHTML = `<h3>${cj === 'q' ? 'Sua vez: pergunte para a dupla' : cj === 'c' ? 'Vez da dupla: peça uma carta' : 'Falar com a dupla (só na sua vez ou na dela)'}</h3><div>${bt((cj === 'c' ? ['c1', 'c2', 'c3', 'c8', 'c5', 'c4', 'c6', 'c7'] : ['q8', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']), !cj)}</div><h3>Avisar que tem o trunfo (a mesa pode escutar)</h3><div>${bt(['as'], !tenho.as)}${bt(['sete'], !tenho.sete)}</div><h3>Responder</h3><div>${bt(['sim', 'nao'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])}</div>`;
+  d.innerHTML = `<h3>${cj === 'q' ? 'Sua vez: pergunte para a dupla' : cj === 'c' ? 'Vez da dupla: peça uma carta' : 'Falar com a dupla (só na sua vez ou na dela)'}</h3><div>${bt((cj === 'c' ? ['c1', 'c2', 'c3', 'c8', 'c5', 'c4', 'c6', 'c7'] : ['q8', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']), !cj)}</div><h3>Ás e sete de trunfo, sim e não</h3><div class="q4">${bt(['as'], !tenho.as)}${bt(['sete'], !tenho.sete)}${bt(['sim', 'nao'])}</div><h3>Animar</h3><div class="q3">${bt(['b1', 'b2', 'b3', 'b4', 'b5'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p3', 'p4', 'p7'])}</div>`;
 }
 function falou(l, k, coch) {
   if (!mesa || !mesa.v || mesa.v.fase === 'lobby' || !G.placa) return; const f = FALAS[k], q = rel(l), b = $('b' + q), [x, y] = G.placa[q];
   b.textContent = coch ? `cochicho: ${f.t.toLowerCase()}` : (f.e ? f.e + ' ' : '') + f.t; b.classList.toggle('p', k[0] === 'p'); b.classList.toggle('coch', !!coch); b.hidden = true; b.getBoundingClientRect(); b.hidden = false;
   Object.assign(b.style, { left: q === 1 ? 'auto' : (q === 3 ? 10 : x) + 'px', right: q === 1 ? '10px' : 'auto', top: y + (q === 2 ? 28 : q ? -30 : -24) + 'px' });
   clearTimeout(tmBalao[q]); tmBalao[q] = setTimeout(() => b.hidden = true, 3200); $('falado').textContent = `${nomeDe(l)}: ${f.t}`;
-  Som.toca(coch ? 'cochicho' : k[0] === 'p' ? 'provoca' : k === 'sim' ? 'sim' : ['nao', 'nada'].includes(k) ? 'nao2' : 'fala');
+  Som.toca(coch ? 'cochicho' : k[0] === 'p' ? 'provoca' : k === 'sim' || k[0] === 'b' && k.length === 2 ? 'sim' : ['nao', 'nada'].includes(k) ? 'nao2' : 'fala');
   Gestos.fala(k, q);
   if (q === 2 && f.r) { clearTimeout(pergunta?.t); pergunta = { ops: f.r, t: setTimeout(() => { pergunta = null; desenharResp(); }, 12000) }; } else if (!q && !f.r && k[0] !== 'p') pergunta = null;
   desenharResp();
@@ -298,7 +298,19 @@ function desenharResp() {
 function calar() { if (pergunta) clearTimeout(pergunta.t); pergunta = null; $('resp').hidden = true; menuFalas(false); for (let i = 0; i < 4; i++) $('b' + i).hidden = true; $('aura').classList.remove('on'); $('gestos').replaceChildren(); }
 
 // ----- cliques -----
+// ----- tela cheia: no celular em pé, no computador deitado -----
+const cheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement), txTela = () => cheia() ? 'Sair da tela cheia' : 'Tela cheia';
+async function telaCheia() {
+  const d = document, r = d.documentElement;
+  if (cheia()) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const pedir = r.requestFullscreen || r.webkitRequestFullscreen;
+  if (!pedir) return aviso(/iPhone|iPod/.test(navigator.userAgent) ? 'No iPhone: Compartilhar, depois Adicionar à Tela de Início. Aberto por lá, o jogo fica em tela cheia.' : 'Este navegador não deixa usar a tela cheia.');
+  try { await pedir.call(r, { navigationUI: 'hide' }); } catch { return aviso('Não deu para abrir em tela cheia aqui.'); }
+  try { await screen.orientation.lock(matchMedia('(pointer:coarse)').matches ? 'portrait' : 'landscape'); } catch {}
+}
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.bTela').forEach(b => b.textContent = txTela()));
 const ACOES = {
+  tela: telaCheia,
   emotes: () => menuFalas($('falas').hidden),
   falar(b) { const k = b.dataset.k; if (/^[qc]\d/.test(k) && k[0] !== conjunto()) return; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'); ultFala = Date.now(); k === 'as' || k === 'sete' ? mesa.enviar({ t: 'sinal', k }) : mesa.falar(k); },
   treino() { const n = pegarNome(); if (!n) return; fxVisto = 0; mesa = new MesaTreino(n, m => { mesa = m; atualizar(); }); mesa.aoFalar = falou; G2.hp = ''; mesa.v = mesa.h.S; mesa.mao = []; atualizar(); },

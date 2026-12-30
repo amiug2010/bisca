@@ -2,7 +2,7 @@ const M=require('../src/motor.js'),A=require('assert');
 const base=o=>{const S=M.novaPartida({});M.baterCopas(S,S.cortador);S.trunfo='p';M.distribuir(S);M.fecharTroca(S);Object.assign(S,o);return S};
 let S;
 // cortes
-for(const [c,t,inv] of [['7p','e',1],['Ae','p',1],['7c','o',1],['Ao','c',1],['Kp','p',0]]){S=M.novaPartida();const i=S.monte.indexOf(c);[S.monte[20],S.monte[i]]=[S.monte[i],S.monte[20]];A(M.cortarBaralho(S,S.cortador,20));A.equal(S.trunfo,t);A.equal(S.inverteu,!!inv);A.equal(S.monte[39],c);A.equal(new Set(S.monte).size,40)}
+for(const [c,t,inv] of [['7p','e',1],['Ae','p',1],['7c','o',1],['Ao','c',1],['Kp','p',0]]){S=M.novaPartida();const i=S.monte.indexOf(c);[S.monte[20],S.monte[i]]=[S.monte[i],S.monte[20]];A(M.cortarBaralho(S,S.cortador,20));A.equal(S.trunfo,t);A.equal(S.inverteu,!!inv);inv?A.equal(S.vira,null):A.equal(S.monte[39],c);A.equal(S.virou,c);A(S.monte.includes(c));A.equal(new Set(S.monte).size,40)}
 A(!M.baterCopas(S,S.cortador));
 const joga=(t,maos,jog,ex)=>{S=base({trunfo:t,maos:maos.map(m=>[...m]),lider:0,vez:0,...ex});for(const c of jog)A(M.jogar(S,S.vez,c),'jogada '+c);return S};
 const k=()=>S.fx.l.map(f=>f.k).join();

@@ -12,7 +12,7 @@ class Rede(nn.Module):
 
 def distribuir(N):
     r = np.arange(N); bate = rng.random(N) < .15; copas = bate | (rng.random(N) < .25); rk = rng.integers(0, 10, N)
-    vira = np.where(rk >= 8, 10 + rk, rk); vira = np.where(bate, -1, vira)
+    vira = np.where(rk >= 8, -1, rk); vira = np.where(bate, -1, vira)  # com 7 ou as no corte, a carta volta para o monte
     b = np.argsort(rng.random((N, 40)), 1)
     pos = np.argmax(b == vira[:, None], 1); tem = vira >= 0
     b[r[tem], pos[tem]] = b[tem, 39]; b[tem, 39] = vira[tem]

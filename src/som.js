@@ -51,7 +51,7 @@ const Som = (() => {
     nao2: t => { nota(t, 392, .1, .2); nota(t + .1, 262, .18, .2); },
     bateu: t => { batidaMesa(t); batidaMesa(t + .17); },
     virada: t => { chiado(t, .14, 700, 3600, .35); nota(t + .5, 440, .25, .2); nota(t + .62, 660, .4, .2); },
-    viradaAvesso: t => { chiado(t, .14, 700, 3600, .35); nota(t + .55, 440, .3, .22); nota(t + 1.15, 700, .6, .22, 'triangle', 180); nota(t + 1.65, 330, .3, .22); nota(t + 1.8, 495, .5, .24); },
+    viradaAvesso: t => { chiado(t, .14, 700, 3600, .35); nota(t + .55, 440, .3, .22); nota(t + 1.15, 700, .6, .22, 'triangle', 180); nota(t + 1.65, 330, .3, .22); nota(t + 1.8, 495, .5, .24); T.embaralha(t + 2.5); },
     encartar: t => { nota(t, 330, .07, .22, 'triangle', 300); chiado(t, .06, 2200, 900, .25); },
     faca: t => { chiado(t, .26, 700, 5200, .45, 1.6); chiado(t + .34, .24, 5200, 800, .4, 1.6); [3100, 4650].forEach(f => nota(t + .08, f, .5, .035, 'sine')); },
     tapa: t => { batidaMesa(t + .2); grave(t + .2, .85, .35); chiado(t + .2, .1, 2600, 500, .8, .5); nota(t + .3, 90, .3, .3, 'sine', 50); },

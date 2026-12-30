@@ -1,12 +1,13 @@
 // ===== ANFITRIÃO: conduz a partida (robôs, tempos, passagem de fase) =====
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
-const VEZ = 15000;                                       // tempo para jogar, em milissegundos
+const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
 const TEMPO_FX = { encartar: 150, troca: 1200, cartas: 1500, recolhe: 700, cortar: 300, cortarAlto: 700, encarte: 900, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
-  p1: { t: 'Chora!', e: '😂' }, p2: { t: 'Tá com medo?', e: '😏' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p5: { t: 'Olha o relé!', e: '👀' }, p6: { t: 'Senta e aprende', e: '😎' }, p7: { t: 'Cara de gato vem aí', e: '🐱' }, p8: { t: 'Joga logo!', e: '⏰' },
+  p1: { t: 'Chora!', e: '😂' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p7: { t: 'Cara de gato vem aí', e: '🐱' },
+  b1: { t: 'Boa jogada!', e: '👏' }, b2: { t: 'Vamo pra cima!', e: '💪' }, b3: { t: 'É nossa!', e: '🙌' }, b4: { t: 'Foi mal!', e: '😅' }, b5: { t: 'Joga logo!', e: '⏰' },
   // perguntas, na minha vez: r são as respostas que aparecem para a dupla; q, os tipos de carta
   q8: { t: 'E aí?', r: ['corta', 'enche', 'deixa'] },
   q1: { t: 'Corte?', q: ['corte'], r: ['sim', 'nao'] }, q2: { t: 'Bisca?', q: ['bisca'], r: ['sim', 'nao'] }, q3: { t: 'Lixo?', q: ['lixo'], r: ['sim', 'nao'] },
@@ -28,6 +29,7 @@ class Anfitriao {
     if (!!p === !!this.pausado) return; this.pausado = p; clearTimeout(this.t);
     if (p) { this.parouEm = Relogio.agora(); return; }
     if (this.solo && this.S.fim) { this.S.fim += Relogio.agora() - this.parouEm; this.mudou(this.S); }   // no treino, a pausa para o relógio
+    if (!this.solo && this.S.fim) { this.S.fim = Math.max(this.S.fim, Relogio.agora() + 15000); this.mudou(this.S); }
     this.dirigir();
   }
   publicar() { this.marcarPrazo(); this.mudou(this.S); this.dirigir(); }
@@ -37,6 +39,7 @@ class Anfitriao {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
     S.dura = S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    if (S.fase === 'jogo' && S.rodada === 9) S.dura = 0;          // última carta desce sozinha
     const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
     S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
   }
@@ -77,15 +80,15 @@ class Anfitriao {
   esperaDupla(l) { return this.ehRobo(l) && !this.ehRobo((l + 2) % 4) && Motor.permitidas(this.S, l).length > 1; }
   diz(l, k, ms = 0) { setTimeout(() => { if (!this.parado && !this.pausado && this.S.maos && this.dizer) this.dizer(l, k); }, ms); }
   provocar(l, ms) {
-    const S = this.S, d = l % 2, op = ['p1', 'p2', 'p3', 'p6']; if (S.placar[1 - d] === 0 && S.placar[d] > 1) op.push('p7', 'p7'); if (!S.seteSaiu) op.push('p5');
+    const S = this.S, d = l % 2, op = ['p1', 'p3', 'p4']; if (S.placar[1 - d] === 0 && S.placar[d] > 1) op.push('p7', 'p7');
     this.diz(l, op[Math.random() * op.length | 0], ms);
   }
   jogarLogo(ms) { this.S.fim = Relogio.agora() + ms; this.dirigir(); }
   // alguém falou (só pessoas chegam aqui)
   ouviu(l, k) {
     const S = this.S, f = FALAS[k], p = (l + 2) % 4; if (!f || !S.maos || !S.lugares[l] || S.lugares[l].robo) return;
+    if (k === 'b5' && S.fase === 'jogo' && S.vez === p && this.ehRobo(p)) return this.jogarLogo(300);
     if (k[0] === 'p') {
-      if (k === 'p8' && S.fase === 'jogo' && S.vez === p && this.ehRobo(p)) return this.jogarLogo(300);
       const r = [(l + 1) % 4, (l + 3) % 4].filter(x => this.ehRobo(x)); if (r.length && Math.random() < .5) this.provocar(r[Math.random() * r.length | 0], 1200); return;
     }
     if (S.fase !== 'jogo' || !this.ehRobo(p)) return;
@@ -114,6 +117,14 @@ class Anfitriao {
     const pub = crypto.getRandomValues(new Uint32Array(1))[0] % 10 < 6; S.avisos = (S.avisos || []).filter(a => a.c !== c || a.pub).concat({ l, c, pub });
     if (pub) this.dizer(l, k); else this.cochichar(l, k); return true;
   }
+  // robô que acabou de pegar o ás ou o sete de trunfo: metade das vezes tenta avisar a dupla
+  avisarNovas(ms) {
+    const S = this.S; this.decidiu ??= new Set();
+    for (let l = 0; l < 4; l++) if (this.ehRobo(l)) for (const [c, k] of [['7', 'sete'], ['A', 'as']]) {
+      const ch = S.mao + '.' + l + c; if (!S.maos[l].includes(c + S.trunfo) || this.decidiu.has(ch)) continue; this.decidiu.add(ch);
+      if (Math.random() < .5) setTimeout(() => { if (!this.parado && !this.pausado) this.sinal(l, k); }, ms + 300 + Math.random() * 900);
+    }
+  }
   jogarRobo(l) {
     const S = this.S, o = this.ordem && this.ordem.ch === S.chPrazo ? this.ordem.cartas.filter(c => !Motor.trava(S, l, c) && S.maos[l].includes(c)) : null; this.ordem = null;
     Motor.jogar(S, l, Motor.joga(S, l, o));
@@ -131,9 +142,10 @@ class Anfitriao {
     if (S.fx && S.fx.id !== this.fxVisto) { this.fxVisto = S.fx.id; extra = Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)); }
     const vezDe = this.deQuem();
     const j = vezDe != null && S.lugares[vezDe];
-    const aqui = j && !j.robo && this.conectado(j.uid);    // pessoa presente: joga no tempo dela
-    let espera = !j ? 0 : aqui ? Math.max(200, S.fim - Relogio.agora() + 500) : j.robo ? 750 + Math.random() * 650 : 5000;
+    const ultima = S.fase === 'jogo' && S.rodada === 9, aqui = j && !j.robo && !ultima && this.conectado(j.uid);    // pessoa presente: joga no tempo dela
+    let espera = !j ? 0 : aqui ? Math.max(200, S.fim - Relogio.agora() + 500) : j.robo ? 750 + Math.random() * 650 : 10000;
     if (aqui) extra = 0;
+    else if (ultima) espera = 800;
     else if (j && S.fase === 'jogo') {
       if (S.fim && S.dura === 7000) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
@@ -141,10 +153,10 @@ class Anfitriao {
         if (this.papoAte) { espera = Math.max(400, this.papoAte - Relogio.agora()); extra = 0; }
       }
     }
-    // robô com o ás ou o sete de trunfo às vezes avisa a dupla
-    if (j && S.fase === 'jogo' && this.ehRobo(vezDe) && this.avisoCh !== S.chPrazo) {
-      this.avisoCh = S.chPrazo; const k = S.maos[vezDe].includes('7' + S.trunfo) ? 'sete' : S.maos[vezDe].includes('A' + S.trunfo) ? 'as' : '';
-      if (k && !(S.avisos || []).some(a => a.l === vezDe && a.c === (k === 'as' ? 'A' : '7') + S.trunfo) && !this.papoAte && Math.random() < .22) setTimeout(() => { if (!this.parado && !this.pausado) this.sinal(vezDe, k); }, extra + 300);
+    if (novoFx && S.maos && S.fx.l.some(f => f.k === 'cartas' || f.k === 'recolhe')) this.avisarNovas(TEMPO_FX.cartas);
+    if (novoFx) for (const f of S.fx.l) {              // robô elogia a dupla
+      const p = f.l != null ? (f.l + 2) % 4 : -1;
+      if (p >= 0 && this.ehRobo(p) && (/^rele|rodou|cortarAlto/.test(f.k) || (f.k === 'encarte' && Math.random() < .5)) && Math.random() < .35) this.diz(p, Math.random() < .75 ? 'b1' : 'b2', (TEMPO_FX[f.k] || 0) + 500);
     }
     if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ rele: .6, releFundo: .7, releCopas: .7, releFundoCopas: .8, rodou: .5, cortarAlto: .18, encarte: .15 }[f.k] || 0)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
     if (S.fase === 'corte') { { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
@@ -223,19 +235,29 @@ class MesaOnline {
     this.ouvir();
   }
   async entrar(cod) {
-    await prazo(Fire.ligar(), 15000); this.uid = Fire.uid;
+    await prazo(Fire.ligar(), 15000); this.uid = Fire.uid; const { get, onValue, ref } = Fire.D;
     this.cod = String(cod).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
     if (this.cod.length !== 4) throw new Error('naoexiste');
-    if (!(await prazo(Fire.D.get(this.r('meta')), 12000)).exists()) throw new Error('naoexiste');
-    await this.entrarNaSala(); this.ouvir();
+    if (!(await prazo(get(this.r('meta')), 12000)).exists()) throw new Error('naoexiste');
+    await new Promise(ok => onValue(ref(Fire.db, '.info/serverTimeOffset'), s => { Relogio.dif = s.val() || 0; ok(); }, { onlyOnce: true }));
+    let j = null; try { j = (await get(this.r('jogadores'))).val(); } catch {}         // só quem já é da mesa consegue ler antes de entrar
+    await this.entrarNaSala();
+    if (!j) { j = { ...(await get(this.r('jogadores'))).val() }; delete j[this.uid]; }
+    let fase = 'lobby'; try { fase = JSON.parse((await get(this.r('pub'))).val()).fase; } catch {}
+    if (fase !== 'lobby' && this.vaziaHa(j) > 60000) { await this.apagar(); throw new Error('fechada'); }
+    this.ouvir();
   }
+  // há quanto tempo não tem ninguém de verdade na mesa (0 = tem gente)
+  vaziaHa(j) { const v = Object.values(j || {}); return !v.length || v.some(x => x.on) ? 0 : Relogio.agora() - Math.max(...v.map(x => x.em)); }
+  async apagar() { this.motivo = 'A mesa fechou: ficou um minuto sem ninguém.'; await Fire.D.set(this.r('meta/host'), this.uid); await Fire.D.remove(this.r()); }
+  presenca(on) { return Fire.D.update(this.r('jogadores/' + this.uid), { on, em: on ? Relogio.agora() : Fire.D.serverTimestamp() }); }
   async entrarNaSala() {
-    const { set, onValue, ref, onDisconnect } = Fire.D, on = this.r(`jogadores/${this.uid}/on`);
-    await set(this.r('jogadores/' + this.uid), { nome: this.nome, on: true, em: Date.now() });
+    const { set, onValue, ref, onDisconnect, serverTimestamp } = Fire.D, eu = this.r('jogadores/' + this.uid);
+    await set(this.r('jogadores/' + this.uid), { nome: this.nome, on: true, em: Relogio.agora() });
     Loja.guardar('mesa', this.cod);
     this.soltar.push(onValue(ref(Fire.db, '.info/connected'), async s => {
       this.ligado = !!s.val(); this.aoMudar(this);
-      if (this.ligado && !this.saiu) { try { await onDisconnect(on).set(false); await set(on, true); if (this.h) this.gravar(this.h.S); } catch (e) { console.warn(e); } }
+      if (this.ligado && !this.saiu) { try { await onDisconnect(eu).update({ on: false, em: serverTimestamp() }); await this.presenca(!document.hidden || !this.v || this.v.fase === 'lobby'); if (this.h) this.gravar(this.h.S); } catch (e) { console.warn(e); } }
     }));
     const vis = () => this.visivel(!document.hidden);
     document.addEventListener('visibilitychange', vis); this.soltar.push(() => document.removeEventListener('visibilitychange', vis));
@@ -314,15 +336,27 @@ class MesaOnline {
       } catch (e) { console.warn('assumir', e.message); }
     }, volta ? base : base + pos * 2500);
   }
-  async visivel(sim) {                               // celular congela aba escondida: passa a vez de conduzir
-    if (this.saiu) return;
-    const outros = Object.entries(this.jog).some(([u, j]) => u !== this.uid && j.on), on = this.r(`jogadores/${this.uid}/on`);
-    if (!sim) { if (this.h && outros && this.v && this.v.fase !== 'lobby') { this.h.pausar(true); this.dormiu = true; Fire.D.set(on, false).catch(() => {}); } return; }
-    if (this.dormiu) {
-      this.dormiu = false;
-      try { await Fire.D.set(on, true); const h = (await Fire.D.get(this.r('meta/host'))).val(); if (this.h) { if (h === this.uid) this.h.pausar(false); else this.largar(); } } catch {}
+  async visivel(sim) {                               // app escondido conta como fora da mesa
+    if (this.saiu || !this.v || (this.v.fase === 'lobby' && !this.dormiu)) return this.vigiar();
+    clearTimeout(this.tz);
+    if (!sim) {
+      if (this.h) this.h.pausar(true); this.dormiu = Relogio.agora(); this.presenca(false).catch(() => {});
+      this.tz = setTimeout(() => this.fecharSeVazia().catch(() => {}), 61000); return;
     }
+    const d = this.dormiu; this.dormiu = 0;
+    if (d) try {
+      if (await this.fecharSeVazia(d)) return;
+      await this.presenca(true); const h = (await Fire.D.get(this.r('meta/host'))).val();
+      if (this.h) { if (h === this.uid) this.h.pausar(false); else this.largar(); }
+    } catch (e) { console.warn('volta', e.message); }
     this.vigiar();
+  }
+  // um minuto sem nenhuma pessoa: fecha a sala
+  async fecharSeVazia(d) {
+    const j = (await Fire.D.get(this.r('jogadores'))).val(); if (!j) return false;
+    if (d && j[this.uid] && j[this.uid].on) j[this.uid] = { on: false, em: d };          // o aviso de saída nem chegou a ir
+    if (this.vaziaHa(j) < 60000) return false;
+    await this.apagar(); return true;
   }
   enviar(a) {
     a = { ...a, seq: this.v.seq, id: Math.random().toString(36).slice(2) };
@@ -332,14 +366,14 @@ class MesaOnline {
   }
   pausar() {}
   falar(k, quem = this.uid) { Fire.D.set(this.r('falas/' + quem), JSON.stringify({ k, id: Math.random().toString(36).slice(2) })).catch(e => console.warn('falar', e.message)); }
-  fim() { this.sair(true); this.aviso('A mesa foi encerrada.'); this.aoFechar && this.aoFechar(); }
+  fim() { this.sair(true); this.aviso(this.motivo || 'A mesa foi encerrada.'); this.aoFechar && this.aoFechar(); }
   async sair(jaFoi) {
-    if (this.saiu) return; this.saiu = true; clearTimeout(this.tv);
+    if (this.saiu) return; this.saiu = true; clearTimeout(this.tv); clearTimeout(this.tz);
     const eraHost = !!this.h; this.largar(); this.soltar.forEach(f => f()); Loja.guardar('mesa', '');
     if (jaFoi) return;
     try {
-      const { remove, onDisconnect } = Fire.D; await onDisconnect(this.r(`jogadores/${this.uid}/on`)).cancel();
-      const outros = Object.entries(this.jog).some(([u, j]) => u !== this.uid && j.on);
+      const { remove, onDisconnect } = Fire.D; await onDisconnect(this.r('jogadores/' + this.uid)).cancel();
+      const outros = Object.entries(this.jog).some(([u, j]) => u !== this.uid && (j.on || Relogio.agora() - j.em < 60000));
       if (eraHost && !outros) await remove(this.r()); else await remove(this.r('jogadores/' + this.uid));
     } catch (e) { console.warn('sair', e.message); }
   }

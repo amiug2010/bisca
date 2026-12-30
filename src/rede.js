@@ -1,24 +1,26 @@
 // ===== ANFITRIÃO: conduz a partida (robôs, tempos, passagem de fase) =====
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
+const ESPERA_DUPLA = 10000;                              // robô esperando o pedido do parceiro
 const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, thamires: 3000, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
   p1: { t: 'Chora!', e: '😂' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p7: { t: 'Cara de gato vem aí', e: '🐱' },
   b1: { t: 'Boa jogada!', e: '👏' }, b2: { t: 'Vamo pra cima!', e: '💪' }, b3: { t: 'É nossa!', e: '🙌' }, b4: { t: 'Foi mal!', e: '😅' }, b5: { t: 'Joga logo!', e: '⏰' },
-  // perguntas, na minha vez: r são as respostas que aparecem para a dupla; q, os tipos de carta
-  q8: { t: 'E aí?', r: ['corta', 'enche', 'deixa'] },
-  q1: { t: 'Corte?', q: ['corte'], r: ['sim', 'nao'] }, q2: { t: 'Bisca?', q: ['bisca'], r: ['sim', 'nao'] }, q3: { t: 'Lixo?', q: ['lixo'], r: ['sim', 'nao'] },
-  q4: { t: 'Corte ou lixo?', q: ['corte', 'lixo'], r: ['corte', 'lixo', 'nada'] }, q5: { t: 'Corte ou bisca?', q: ['corte', 'bisca'], r: ['corte', 'bisca', 'nada'] }, q6: { t: 'Bisca ou lixo?', q: ['bisca', 'lixo'], r: ['bisca', 'lixo', 'nada'] }, q7: { t: 'Corte, bisca ou lixo?', q: ['corte', 'bisca', 'lixo'], r: ['corte', 'bisca', 'lixo'] },
-  // pedidos, na vez da dupla
-  c8: { t: 'E aí?', r: ['corte', 'bisca', 'lixo'] },
-  c1: { t: 'Corta', c: ['corte'] }, c2: { t: 'Enche', c: ['bisca'] }, c3: { t: 'Deixa ir embora', c: ['lixo'] },
-  c4: { t: 'Corta ou deixa ir embora', c: ['corte', 'lixo'] }, c5: { t: 'Corta ou enche', c: ['corte', 'bisca'] }, c6: { t: 'Enche ou deixa ir embora', c: ['bisca', 'lixo'] }, c7: { t: 'Corta, enche ou deixa ir embora', c: ['corte', 'bisca', 'lixo'] },
-  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Figura' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
-  corta: { t: 'Corta' }, enche: { t: 'Enche' }, deixa: { t: 'Deixa ir embora' }
+  // na minha vez pergunto, na vez da dupla peço; as combinações das quatro opções são montadas logo abaixo
+  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] }, ce: { t: 'E aí?', r: ['corte', 'bisca', 'figura', 'lixo'] }, vai: { t: 'Vai!', e: '👉' },
+  sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Pontinho' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
+  corta: { t: 'Corta' }, enche: { t: 'Enche' }, ponto: { t: 'Pontinho' }, deixa: { t: 'Deixa ir embora' }
 };
+// c1 a c15 e q1 a q15: cada opção vale 1, 2, 4 ou 8, e o número é a soma do que foi marcado
+const OPCOES_FALA = [['corte', 'corta', 'corte'], ['bisca', 'enche', 'bisca'], ['figura', 'pontinho', 'pontinho'], ['lixo', 'deixa ir embora', 'lixo']];
+for (let n = 1; n < 16; n++) {
+  const o = OPCOES_FALA.filter((_, i) => n >> i & 1), tipos = o.map(x => x[0]), junta = i => { const p = o.map(x => x[i]), f = p.length > 1 ? p.slice(0, -1).join(', ') + ' ou ' + p[p.length - 1] : p[0]; return f[0].toUpperCase() + f.slice(1); };
+  FALAS['c' + n] = { t: junta(1), c: tipos }; FALAS['q' + n] = { t: junta(2) + '?', q: tipos, r: o.length > 1 ? (['corte', 'bisca', 'lixo'].every(t => tipos.includes(t)) ? tipos : [...tipos, 'nada']) : ['sim', 'nao'] };
+}
+const VALE = { corte: ['corte'], bisca: ['bisca', 'figura'], figura: ['figura'], lixo: ['lixo', 'figura'] };   // o que conta como atender ao pedido
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 // quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
 const maoDaDupla = (S, l) => S.fase === 'espia' ? [...S.maos[(l + 2) % 4]] : null;
@@ -54,7 +56,7 @@ class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
   lugarDe(uid) { return this.S.lugares.findIndex(x => x && x.uid === uid); }
-  parar() { clearTimeout(this.t); this.parado = true; }
+  parar() { clearTimeout(this.t); clearTimeout(this.tPedido); this.parado = true; }
   pausar(p) {
     if (!!p === !!this.pausado) return; this.pausado = p; clearTimeout(this.t);
     if (p) { this.parouEm = Relogio.agora(); return; }
@@ -68,7 +70,7 @@ class Anfitriao {
   marcarPrazo() {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
-    S.dura = S.fase === 'espia' ? 5000 : S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    S.dura = S.fase === 'espia' ? 5000 : S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? ESPERA_DUPLA : 0;
     if (S.fase === 'jogo' && S.rodada === 9) S.dura = 0;          // última carta desce sozinha
     const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
     S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
@@ -103,6 +105,8 @@ class Anfitriao {
         if (a.r === 'revelar') ok = Motor.revelar(S, l);
         else if (S.maiores) ok = Motor.continuar(S, l);
         break;
+      case 'acabar': return this.pedirFim(l);
+      case 'acabarOk': return this.responderFim(l, !!a.v);
       case 'seguir': if ((this.solo || chefe) && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
     if (ok) { if (['lugar', 'op'].includes(a.t)) S.seq++; this.publicar(); }
@@ -117,6 +121,45 @@ class Anfitriao {
     const S = this.S, d = l % 2, op = ['p1', 'p3', 'p4']; if (S.placar[1 - d] === 0 && S.placar[d] > 1) op.push('p7', 'p7');
     this.diz(l, op[Math.random() * op.length | 0], ms);
   }
+  // jogada muito boa: quantas provocações ela merece (0 = nenhuma)
+  jogadaca(f) {
+    const S = this.S; if (/^rele/.test(f.k) || f.k === 'gato' || f.k === 'capote') return 3; if (f.k === 'rodou') return 2;
+    if (f.l == null || !f.c || !S.mesa) return 0; const deles = S.mesa.filter(j => j.l % 2 !== f.l % 2);
+    if (f.k === 'encarte' && f.c[0] === 'A' && deles.some(j => j.c === '7' + f.c[1])) return 3;          // ás em cima do 7
+    return /^cortar/.test(f.k) && deles.some(j => Motor.alto(j.c)) ? 2 : 0;                                // cortou uma bisca deles
+  }
+  // os robôs da dupla ficam uns segundos zoando os rivais
+  zoar(f, n, ms) {
+    const S = this.S, d = f.l != null ? f.l % 2 : f.d, r = (f.l != null ? [f.l] : [d, d + 2]).filter(l => this.ehRobo(l)); if (!r.length) return;
+    const p = (f.l != null ? f.l + 2 : 0) % 4; if (f.l != null && n > 2 && this.ehRobo(p)) r.push(p);
+    const op = ['p1', 'p3']; if (S.fase !== 'fimPartida') { if (f.k !== 'capote') op.push('p4'); if (S.placar[1 - d] === 0 && S.placar[d] > 1) op.push('p7'); }
+    op.sort(() => Math.random() - .5); for (let i = 0; i < n; i++) this.diz(r[i % r.length], op[i % op.length], ms + i * 1500);
+  }
+  // ----- terminar o jogo agora -----
+  // robô perdendo no apostado só entrega a partida quando ela já está quase no fim; com uma pessoa na dupla, vai com ela
+  roboAceita(l) { const S = this.S, d = l % 2, n = S.placar[1 - d]; return !S.op.aposta || !this.ehRobo((l + 2) % 4) || n < S.placar[d] || n >= 3 || S.pedido.l % 2 === d; }
+  recusar(l, por) { this.S.pedido = null; this.S.recusa = { l, por, id: Math.random().toString(36).slice(2, 8) }; clearTimeout(this.tPedido); }
+  // todos já responderam? devolve true se a partida acabou
+  verPedido() {
+    const S = this.S, p = S.pedido; if (!p) return false;
+    for (let l = 0; l < 4; l++) {
+      if (p.ok.includes(l)) continue; if (!this.ehRobo(l)) return false;
+    }
+    clearTimeout(this.tPedido); const nega = [0, 1, 2, 3].find(l => !p.ok.includes(l) && !this.roboAceita(l));
+    if (nega != null) { this.recusar(nega, 'robo'); this.mudou(S); return false; }
+    if (!Motor.terminar(S, p.l)) return false; this.publicar(); return true;
+  }
+  pedirFim(l) {
+    const S = this.S; if (S.pedido || !S.maos || S.fase === 'fimPartida' || (S.op.aposta && !(S.placar[0] + S.placar[1]))) return false;
+    const id = Math.random().toString(36).slice(2, 8); S.pedido = { l, ok: [l], id };
+    this.tPedido = setTimeout(() => { if (!this.parado && this.S.pedido && this.S.pedido.id === id) { this.recusar(null, 'tempo'); this.mudou(this.S); } }, 30000);
+    if (!this.verPedido()) this.mudou(S); return true;
+  }
+  responderFim(l, sim) {
+    const S = this.S; if (!S.pedido || S.pedido.ok.includes(l)) return false;
+    if (sim) S.pedido.ok.push(l); else this.recusar(l, 'pessoa');
+    if (!this.verPedido()) this.mudou(S); return true;
+  }
   jogarLogo(ms) { this.S.fim = Relogio.agora() + ms; this.dirigir(); }
   // alguém falou (só pessoas chegam aqui)
   ouviu(l, k) {
@@ -127,25 +170,35 @@ class Anfitriao {
     }
     if (S.fase !== 'jogo' || !this.ehRobo(p)) return;
     const dele = S.vez === p;
+    if (k === 'vai') return dele && this.jogarLogo(350);                      // não tem nada a pedir: o parceiro decide já
     if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
       const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
-      this.jogarLogo(1300);
-    } else if (k === 'c8' && dele) {
+      this.pediram = { ch: S.chPrazo, tipos: f.c }; this.jogarLogo(1300);
+    } else if (k === 'ce' && dele) {
       const ch = S.chPrazo; this.jogarLogo(2600);
       Cabeca.pede('joga', S, p, null, true).then(c => { if (this.S.chPrazo !== ch || this.parado) return; this.ordem = { ch, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 450); });
     }
-    else if (k === 'q8' && S.vez === l) { const ch = S.chPrazo; Cabeca.pede('conselho', S, p).then(q => { if (this.S.chPrazo === ch) this.diz(p, MANDA[q], 550); }); }
-    else if (f.q) this.diz(p, this.responder(p, f), 700);
+    else if (k === 'qe' && S.vez === l) { const ch = S.chPrazo; Cabeca.pede('conselho', S, p).then(q => { if (this.S.chPrazo === ch) this.diz(p, MANDA[q], 550); }); }
+    else if (f.q && S.vez === l) { const ch = S.chPrazo; this.responder(p, f.q).then(r => { if (this.S.chPrazo === ch) this.diz(p, r, 550); }); }
   }
-  responder(p, f) { const t = f.q.find(t => this.S.maos[p].some(c => Motor.tipo(this.S, c) === t)); return f.q.length === 1 ? (t ? 'sim' : 'nao') : t || 'nada'; }
+  // o parceiro p quer que eu jogue isso? bisca e pontinho se ele tem corte, corte se ele tem bisca, lixo se não tem nem um nem outro
+  quer(p, t) {
+    const S = this.S, m = S.maos[p].map(c => Motor.tipo(S, c)), corte = m.includes('corte'), bisca = m.includes('bisca');
+    return t === 'corte' ? bisca : t === 'lixo' ? !corte && !bisca : corte;
+  }
+  async responder(p, q) {
+    const S = this.S, jogou = S.mesa.some(j => j.l === p); let ok = q.filter(t => this.quer(p, t));
+    if (jogou || ok.length > 1) { const c = await Cabeca.pede('conselho', S, p); if (jogou) ok = q.filter(t => VALE[c].includes(t)); else if (ok.includes(c)) ok = [c]; }   // já jogou nesta rodada: opina pela mesa
+    return q.length === 1 ? (ok.length ? 'sim' : 'nao') : ok[0] || 'nada';
+  }
   // dois robôs em dupla combinando a jogada de l; devolve quanto tempo a conversa leva
   papo(l, at, quer) {
-    const S = this.S, p = (l + 2) % 4, r = Math.random(), cartas = Motor.doTipo(S, l, quer);
-    if (r < .4) { this.diz(l, 'q8', at + 300); this.diz(p, MANDA[quer], at + 1500); }
-    else if (r < .75) { this.diz(p, { corte: 'c1', bisca: 'c2', lixo: 'c3' }[quer], at + 400); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 1900; }
-    else { const k = ['q1', 'q2', 'q5'][Math.random() * 3 | 0]; this.diz(l, k, at + 300); this.diz(p, this.responder(p, FALAS[k]), at + 1500); return 2900; }
-    if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
+    const S = this.S, p = (l + 2) % 4, r = Math.random(), cartas = Motor.doTipo(S, l, quer), n = { corte: 1, bisca: 2, lixo: 8 }[quer];
+    if (r < .12) { this.diz(p, 'vai', at + 400); return 1300; }
+    if (r < .72 && r >= .4) { this.diz(p, 'c' + n, at + 400); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 1900; }
+    if (r < .4) { this.diz(l, 'qe', at + 300); this.diz(p, MANDA[quer], at + 1500); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 2900; }
+    const sim = this.quer(p, quer); this.diz(l, 'q' + n, at + 300); this.diz(p, sim ? 'sim' : 'nao', at + 1500); if (sim && cartas.length) this.ordem = { ch: S.chPrazo, cartas };
     return 2900;
   }
   // "ás" e "sete" de trunfo: só quem tem a carta fala; 6 em cada 10 vezes a mesa toda escuta, nas outras é cochicho
@@ -168,7 +221,10 @@ class Anfitriao {
     Cabeca.pede('joga', S, l, o, true).then(c => {
       if (this.pensando === ch) this.pensando = ''; if (this.parado || this.S !== S || S.chPrazo !== ch) return;
       if (this.pausado) return;                                      // ao voltar da pausa ele pensa de novo
-      if (Motor.jogar(S, l, c)) this.publicar();
+      const pedido = this.pediram && this.pediram.ch === ch ? this.pediram.tipos : null, tp = Motor.tipo(S, c); this.pediram = null;
+      if (!Motor.jogar(S, l, c)) return;
+      if (pedido && !pedido.some(t => VALE[t].includes(tp))) this.diz(l, 'b4', 600);      // não deu para atender
+      this.publicar();
     });
   }
   cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
@@ -179,7 +235,7 @@ class Anfitriao {
     this.publicar();
   }
   dirigir() {
-    clearTimeout(this.t); if (this.parado || this.pausado) return;
+    clearTimeout(this.t); if (this.parado || this.pausado) return; if (this.S.pedido && this.verPedido()) return;
     const S = this.S; let ms = null, faz = null, extra = 0; const novoFx = S.fx && S.fx.id !== this.fxVisto;
     if (S.fx && S.fx.id !== this.fxVisto) { this.fxVisto = S.fx.id; extra = Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)); }
     const vezDe = this.deQuem();
@@ -189,7 +245,7 @@ class Anfitriao {
     if (aqui) extra = 0;
     else if (ultima) espera = 800;
     else if (j && S.fase === 'jogo') {
-      if (S.fim && S.dura === 7000) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
+      if (S.fim && S.dura === ESPERA_DUPLA) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
         if (this.papoCh !== S.chPrazo) {
           const ch = this.papoCh = S.chPrazo, desde = Relogio.agora() + extra; this.papoAte = 0;
@@ -214,7 +270,8 @@ class Anfitriao {
       const p = f.l != null ? (f.l + 2) % 4 : -1;
       if (p >= 0 && this.ehRobo(p) && (/^rele|rodou|cortarAlto/.test(f.k) || (f.k === 'encarte' && Math.random() < .5)) && Math.random() < .35) this.diz(p, Math.random() < .75 ? 'b1' : 'b2', (TEMPO_FX[f.k] || 0) + 500);
     }
-    if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ rele: .6, releFundo: .7, releCopas: .7, releFundoCopas: .8, rodou: .5, cortarAlto: .18, encarte: .15 }[f.k] || 0)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
+    if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ cortarAlto: .18, encarte: .15 }[f.k] || 0) && !this.jogadaca(f)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
+    if (novoFx) for (const f of S.fx.l) { const n = this.jogadaca(f); if (n) { this.zoar(f, n, extra + 200); break; } }
     if (S.fase === 'corte') { { ms = j.robo ? 1700 : espera; faz = () => { const d = vezDe % 2; (S.placar[d] < S.placar[1 - d] && Math.random() < .5) ? Motor.baterCopas(S, vezDe) : Motor.cortarBaralho(S, vezDe, 4 + Math.random() * 32); }; } }
     else if (S.fase === 'virada') { ms = S.inverteu ? 4300 : 2900; faz = () => Motor.distribuir(S); }
     else if (S.fase === 'troca') {                    // janela para trocar o 2, antes da primeira carta
@@ -357,7 +414,7 @@ class MesaOnline {
   // ----- conduzir -----
   assumir(S, novo) {
     if (this.h) this.h.parar();
-    this.host = this.uid; if (S.fim) S.fim = Math.max(S.fim, Relogio.agora() + 6000);
+    this.host = this.uid; S.pedido = null; if (S.fim) S.fim = Math.max(S.fim, Relogio.agora() + 6000);
     this.h = new Anfitriao({ S, conectado: u => !!(this.jog[u] && this.jog[u].on), mudou: s => this.gravar(s) });
     this.h.chefe = this.uid; this.h.dizer = (l, k) => this.falar(k, 'robo' + l);
     this.h.cochichar = (l, k) => { this.coch = { l, k, id: Math.random().toString(36).slice(2, 8) }; this.gravar(this.h.S); };   // vai junto com as cartas, que só o dono lê

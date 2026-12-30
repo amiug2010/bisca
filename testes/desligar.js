@@ -15,5 +15,5 @@ await p.reload();A.equal(await p.evaluate(()=>Loja.efeitos),false);await p.close
 const q=await novo(()=>{window.Worker=undefined});console.log('sem trabalhador',await joga(q,12000));
 // coração: 7 de trunfo na mesa e ás solto; mão direita
 await q.evaluate(()=>{const S=mesa.h.S;mesa.h.pausar(true);S.fase='jogo';S.trunfo='p';S.vez=3;S.lider=2;S.mesa=[{l:2,c:'7p'}];S.saiu=['7p'];S.nx=1;S.fx={id:900,l:[]};mesa.h.mudou(S);Object.defineProperty(mesa.h,'pausado',{get:()=>false,set(){}});clearTimeout(mesa.h.t)});await q.waitForTimeout(500);console.log('coração',await q.evaluate(()=>document.getElementById('perigo').className));await q.screenshot({path:'/tmp/n_perigo.png'});
-await q.evaluate(()=>falou(0,'c2'));await q.waitForTimeout(290);await q.screenshot({path:'/tmp/n_mao.png'});await q.waitForTimeout(1500);await q.evaluate(()=>falou(0,'c5'));await q.waitForTimeout(760);await q.screenshot({path:'/tmp/n_mao2.png'});
+await q.evaluate(()=>falou(0,'c2'));await q.waitForTimeout(290);await q.screenshot({path:'/tmp/n_mao.png'});await q.waitForTimeout(1500);await q.evaluate(()=>falou(0,'c3'));await q.waitForTimeout(760);await q.screenshot({path:'/tmp/n_mao2.png'});
 console.log('erros',erros);await b.close()})().catch(e=>{console.log('FALHOU',e);process.exit(1)})

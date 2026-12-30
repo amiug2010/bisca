@@ -75,6 +75,7 @@ const Som = (() => {
     revelou: t => { T.cartas(t); metal(t + .1, [392, 494, 587], .25, .1); metal(t + .4, [523, 659, 784], .9, .1); },
     capote: t => { [440, 415, 392, 370].forEach((f, i) => metal(t + i * .24, [f * .75, f], i === 3 ? .9 : .2, .1)); grave(t + .72, .8); },
     fimMao: t => { nota(t, 392, .2, .2); nota(t + .14, 523, .4, .2); },
+    thamires: t => { [523, 659, 784, 659, 1047].forEach((f, i) => nota(t + i * .11, f, .2, .18, 'square', f, 2600)); chiado(t + .5, .5, 500, 3000, .18, .7); },
     perdeu: t => { [392, 370, 330, 262].forEach((f, i) => nota(t + i * .24, f, .34, .2, 'triangle')); grave(t + .72, .5, .8); },
     campeao: t => { metal(t, [392, 494], .15, .1); metal(t + .18, [392, 494], .15, .1); metal(t + .36, [523, 659, 784], 1.2, .11); fogos(t + .8, 3); },
   };

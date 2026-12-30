@@ -1,0 +1,10 @@
+const {chromium}=require('/home/claude/tools/node_modules/playwright');(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const p=await b.newPage({viewport:{width:360,height:740}});p.on('pageerror',e=>console.log('ERR',e.stack));let n=0;const f=async()=>p.screenshot({path:`/tmp/h${n++}.png`});
+await p.goto('file:///home/claude/bisca/index.html');await p.fill('#nome','Jose');await p.click('[data-a=treino]');await p.click('[data-a=comecar]');
+await p.evaluate(()=>{const h=mesa.h,S=h.S;h.pausar(true);if(S.fase==='corte'){const i=S.monte.indexOf('Kp');[S.monte[9],S.monte[i]]=[S.monte[i],S.monte[9]];Motor.cortarBaralho(S,S.cortador,9)}const i=S.monte.indexOf('2p');[S.monte[2],S.monte[i]]=[S.monte[i],S.monte[2]];S.primeiro=2;Motor.distribuir(S);S.fx={id:77,l:[]};h.pausado=false;h.publicar()});
+await p.waitForTimeout(1400);await f();const tr=await p.locator('#troca').isVisible();console.log('botão da troca',tr);if(tr)await p.click('#troca');await p.waitForTimeout(300);
+await p.evaluate(()=>{const h=mesa.h,S=h.S;h.pausar(true);S.fase='jogo';S.vez=2;S.mesa=[{l:0,c:'3o'},{l:1,c:'Kc'}];S.lider=0;S.saiu=['3o','Kc'];S.maos[2]=['5p','Ae','4c'];S.fx={id:80,l:[]};h.pausado=false;h.publicar()});await p.waitForTimeout(250);await p.click('#emo');await p.waitForTimeout(250);await f();
+await p.evaluate(()=>{menuFalas(false);falou(0,'c1')});await p.waitForTimeout(300);await f();await p.waitForTimeout(900);await p.evaluate(()=>mesa.h.pausar(true));
+await p.evaluate(()=>falou(0,'c2'));await p.waitForTimeout(290);await f();await p.waitForTimeout(1200);
+await p.evaluate(()=>falou(1,'c3'));await p.waitForTimeout(320);await f();await p.waitForTimeout(720);await f();await p.waitForTimeout(900);
+await p.evaluate(()=>{falou(2,'corta');falou(3,'c1')});await p.waitForTimeout(330);await f();
+await p.waitForTimeout(1500);await p.evaluate(()=>{const S=mesa.h.S;S.vez=0;S.lider=0;S.mesa=[];S.fim=Date.now()+12000;S.dura=15000;mesa.h.mudou(S);Efeitos.toca('encartar')});await p.waitForTimeout(650);await f();await b.close()})()

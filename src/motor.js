@@ -214,7 +214,17 @@ const Motor = (() => {
     } else S.acumula++;                        // 60 a 60: a próxima mão vale mais 1
     S.resumo = { d, capote };
     fx.push(capote ? { k: 'capote', d } : { k: 'fimMao', d });
+    if (d >= 0 && S.pontos[d] === 62) fx.push({ k: 'thamires', d });      // piada da turma: 62 a 58
     fechou(S, fx);
+  }
+
+  // fim combinado, com a partida do jeito que está: placar, depois cortes na mão, depois perde quem pediu
+  function terminar(S, l) {
+    if (['lobby', 'fimPartida'].includes(S.fase) || !S.maos) return false;
+    const cortes = [0, 1].map(d => S.maos.reduce((n, m, i) => n + (dupla(i) === d ? m.filter(c => ehTrunfo(S, c)).length : 0), 0)), [a, b] = S.placar;
+    const por = a !== b ? 'placar' : cortes[0] !== cortes[1] ? 'cortes' : 'pedido', d = por === 'placar' ? +(b > a) : por === 'cortes' ? +(cortes[1] > cortes[0]) : 1 - dupla(l);
+    Object.assign(S, { fase: 'fimPartida', vez: null, campeao: d, gato: false, extras: [], acordo: { l, por, cortes }, maos: [[], [], [], []], mesa: [], monte: [], vira: null, maiores: null, pedido: null });
+    efeitos(S, [{ k: 'campeao', d }]); return true;
   }
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
@@ -297,6 +307,7 @@ const Motor = (() => {
   function doTipo(S, l, t) {
     const ok = permitidas(S, l); if (t === 'corte') return sensatas(S, l).filter(c => ehTrunfo(S, c) && (!S.mesa.length || ganha(S, c, vencendo(S).c)));
     const f = ok.filter(c => !ehTrunfo(S, c)), v = f.map(pts);
+    if (t === 'figura') return f.filter(c => pts(c) && pts(c) < 10);
     return t === 'bisca' ? f.filter(c => pts(c) && pts(c) === Math.max(...v)) : f.filter(c => pts(c) === Math.min(...v) && pts(c) < 10);
   }
   // o que l, que está na vez, deve jogar, pelo que o parceiro p enxerga (sem ver a mão de l)
@@ -362,6 +373,6 @@ const Motor = (() => {
     const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
   }
   return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
-    jogar, revelar, fecharRevela, continuar, donosDosMaiores, fecharEspia, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
+    terminar, jogar, revelar, fecharRevela, continuar, donosDosMaiores, fecharEspia, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

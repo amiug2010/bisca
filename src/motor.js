@@ -60,8 +60,8 @@ const Motor = (() => {
   function distribuir(S) {
     S.lider = S.vez = S.primeiro;
     for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) S.maos[(S.lider + i) % 4].push(S.monte.shift());
-    // com a troca do 2 ligada, há um tempinho para trocar antes da primeira carta
-    S.fase = S.op.trocaDois && S.vira && !S.inverteu && val(S.vira) !== '2' ? 'troca' : 'jogo';
+    // com a troca do 2 ligada, há um tempinho para trocar antes da primeira carta; se ninguém recebeu o 2, já começa
+    S.fase = S.op.trocaDois && S.vira && !S.inverteu && S.maos.some(m => m.includes('2' + S.trunfo)) ? 'troca' : 'jogo';
     if (S.fase === 'troca') S.vez = null;
     espiar(S);
     efeitos(S, [{ k: 'cartas' }]);
@@ -144,7 +144,7 @@ const Motor = (() => {
     const dois = '2' + S.trunfo, m = S.maos[l];
     m[m.indexOf(dois)] = S.vira;
     S.monte[S.monte.length - 1] = dois; S.trocou = { l, c: S.vira }; S.vira = dois; S.fase = 'jogo'; S.vez = S.lider;
-    efeitos(S, [{ k: 'troca', l }]);
+    efeitos(S, [{ k: 'troca', l, c: S.trocou.c }]);
     return true;
   }
   function fecharTroca(S) { if (S.fase !== 'troca') return false; S.fase = 'jogo'; S.vez = S.lider; efeitos(S, []); return true; }

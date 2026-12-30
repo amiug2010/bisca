@@ -175,7 +175,7 @@ class Anfitriao {
   comecar() {
     const L = this.S.lugares, fx = this.S.fx ? this.S.fx.id : 0, seq = this.S.seq;
     for (let i = 0; i < 4; i++) if (!L[i]) L[i] = { robo: true, nome: this.nomeRobo() };
-    const op = this.S.op; this.S = Motor.novaPartida(op); this.S.lugares = L; this.S.seq = seq + 1; this.S.fx = { id: fx + 1, l: [{ k: 'inicio' }] };
+    const op = this.S.op; this.S = Motor.novaPartida(op); this.S.partida = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); this.S.lugares = L; this.S.seq = seq + 1; this.S.fx = { id: fx + 1, l: [{ k: 'inicio' }] };
     this.publicar();
   }
   dirigir() {
@@ -233,18 +233,20 @@ class Anfitriao {
 
 // ===== TREINO: mesa local contra robôs =====
 class MesaTreino {
-  constructor(nome, aoMudar) {
+  constructor(nome, aoMudar, salvo) {
     this.solo = true; this.uid = 'eu'; Relogio.dif = 0;
-    const S = Anfitriao.lobby(Loja.op); S.lugares[0] = { uid: 'eu', nome };
-    this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); const l = this.h.lugarDe('eu'); this.mao = s.maos ? [...s.maos[l]] : []; this.maiores = meusMaiores(s, l); this.par = maoDaDupla(s, l); aoMudar(this); } });
+    const S = salvo || Anfitriao.lobby(Loja.op); if (!salvo) S.lugares[0] = { uid: 'eu', nome }; else if (S.fim) S.fim = Date.now() + S.dura;
+    this.h = new Anfitriao({ S, solo: true, conectado: () => true, mudou: s => { this.v = Motor.visao2(s); this.salvar(s); const l = this.h.lugarDe('eu'); this.mao = s.maos ? [...s.maos[l]] : []; this.maiores = meusMaiores(s, l); this.par = maoDaDupla(s, l); aoMudar(this); } });
     this.h.chefe = 'eu'; this.h.dizer = (l, k) => this.aoFalar(l, k); this.h.cochichar = (l, k) => { if (l % 2 === this.h.lugarDe('eu') % 2) this.aoFalar(l, k, true); };
   }
   get chefe() { return true; }
   iniciar() { this.h.comecar(); }
+  // partida apostada contra robôs fica guardada: fechar a página sem querer não perde a entrada
+  salvar(s) { if (s.op.aposta && s.fase !== 'lobby' && s.fase !== 'fimPartida') Loja.guardar('solo', { uid: Conta.user?.uid, S: s }); else if (Loja.d.solo) Loja.guardar('solo', null); }
   enviar(a) { return this.h.acao('eu', { ...a, seq: this.v.seq }); }
   pausar(p) { this.h.pausar(p); }
   falar(k) { const l = this.h.lugarDe('eu'); this.aoFalar(l, k); this.h.ouviu(l, k); }
-  sair() { this.h.parar(); }
+  sair() { this.h.parar(); if (this.v.op.aposta) Loja.guardar('solo', null); }
 }
 Motor.visao2 = S => S.fase === 'lobby' ? S : Motor.visao(S);
 
@@ -259,20 +261,20 @@ Motor.visao2 = S => S.fase === 'lobby' ? S : Motor.visao(S);
 const Fire = {
   cfg: () => (window.BISCA_FIREBASE && window.BISCA_FIREBASE.databaseURL ? window.BISCA_FIREBASE : null),
   op: () => ({ caminho: 'mesas', loginAnonimo: true, ...(window.BISCA_OPCOES || {}) }),
-  async ligar() {
-    if (this.pronto) return this.pronto;
-    return this.pronto = (async () => {
+  base() {                                            // carrega o Firebase, sem entrar em conta nenhuma
+    return this.pronto ||= (async () => {
       const V = 'https://www.gstatic.com/firebasejs/13.5.1/', cfg = this.cfg();
       const [{ initializeApp }, D, A] = await Promise.all(['firebase-app.js', 'firebase-database.js', 'firebase-auth.js'].map(f => import(V + f)));
-      const app = initializeApp(cfg); this.D = D;
-      if (this.op().loginAnonimo) {
-        const auth = A.getAuth(app); if (cfg.authEmulator) A.connectAuthEmulator(auth, cfg.authEmulator, { disableWarnings: true });
-        await auth.authStateReady();
-        this.uid = (auth.currentUser || (await A.signInAnonymously(auth)).user).uid;
-      } else this.uid = Loja.idLocal();
+      const app = initializeApp(cfg); this.D = D; this.A = A;
+      if (this.op().loginAnonimo) { this.auth = A.getAuth(app); if (cfg.authEmulator) A.connectAuthEmulator(this.auth, cfg.authEmulator, { disableWarnings: true }); }
       this.db = D.getDatabase(app);
       return this;
     })().catch(e => { this.pronto = null; throw e; });
+  },
+  async ligar() {
+    if (Conta.ligada) { await Conta.preparar(); if (!Conta.user) throw new Error('semconta'); this.uid = Conta.user.uid; return this; }
+    await this.base(); const auth = this.auth; if (!auth) { this.uid = Loja.idLocal(); return this; }
+    await auth.authStateReady(); this.uid = (auth.currentUser || (await this.A.signInAnonymously(auth)).user).uid; return this;
   },
 };
 const prazo = (p, ms) => Promise.race([p, new Promise((_, n) => setTimeout(() => n(new Error('tempo')), ms))]);
@@ -310,9 +312,12 @@ class MesaOnline {
   vaziaHa(j) { const v = Object.values(j || {}); return !v.length || v.some(x => x.on) ? 0 : Relogio.agora() - Math.max(...v.map(x => x.em)); }
   async apagar() { this.motivo = 'A mesa fechou: ficou um minuto sem ninguém.'; await Fire.D.set(this.r('meta/host'), this.uid); await Fire.D.remove(this.r()); }
   presenca(on) { return Fire.D.update(this.r('jogadores/' + this.uid), { on, em: on ? Relogio.agora() : Fire.D.serverTimestamp() }); }
+  // avisa a mesa se dá para pagar a entrada do modo apostado
+  conferirMoedas() { const t = Conta.podeApostar(); if (this.saiu || !this.v || !Conta.d || t === this.temAntes) return; this.temAntes = t; Fire.D.update(this.r('jogadores/' + this.uid), { tem: t }).catch(() => {}); }
   async entrarNaSala() {
     const { set, onValue, ref, onDisconnect, serverTimestamp } = Fire.D, eu = this.r('jogadores/' + this.uid);
-    await set(this.r('jogadores/' + this.uid), { nome: this.nome, on: true, em: Relogio.agora() });
+    await set(this.r('jogadores/' + this.uid), { nome: this.nome, on: true, em: Relogio.agora(), ...(Conta.ligada ? { tem: Conta.podeApostar() } : {}) });
+    this.temAntes = Conta.podeApostar();
     Loja.guardar('mesa', this.cod);
     this.soltar.push(onValue(ref(Fire.db, '.info/connected'), async s => {
       this.ligado = !!s.val(); this.aoMudar(this);

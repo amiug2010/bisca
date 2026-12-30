@@ -1,0 +1,24 @@
+// Monta a parte das contas em database.rules.json a partir de src/precos.js.  Uso: node regras.js
+const fs = require('fs'), f = __dirname + '/database.rules.json', R = JSON.parse(fs.readFileSync(f)), { PRECOS, MOEDAS: M } = require('./src/precos.js');
+const n = k => `newData.child('${k}').val()`, o = k => `data.child('${k}').val()`, op = k => `${n('op')} === '${k}'`;
+const mesmoDia = `${n('dia')} === ${o('dia')}`, mesmoJogo = ['id', 'em', 'pago'].map(k => `${n('jogo/' + k)} === ${o('jogo/' + k)}`).join(' && ');
+const dia = t => `(${t} - 10800000 - (${t} - 10800000) % 86400000)`;                 // vira à meia-noite de Brasília
+const preco = Object.entries(PRECOS).filter(x => x[1]).reduceRight((r, [k, v]) => `(${n('x')} === '${k}' ? ${v} : ${r})`, '999999999');
+const ramos = [
+  `(!data.exists() && ${op('criar')} && ${n('moedas')} === ${M.inicio} && ${n('dia')} === now && !newData.child('itens').exists() && !newData.child('jogo').exists())`,
+  `(data.exists() && ${op('dia')} && ${n('moedas')} === ${o('moedas')} + ${M.dia} && ${n('dia')} === now && ${dia('now')} > ${dia(o('dia'))} && ${mesmoJogo})`,
+  `(data.exists() && ${op('compra')} && newData.child('x').isString() && !data.child('itens').child(${n('x')}).exists() && newData.child('itens').child(${n('x')}).val() === true && ${n('moedas')} === ${o('moedas')} - ${preco} && ${mesmoDia} && ${mesmoJogo})`,
+  `(data.exists() && ${op('aposta')} && ${n('moedas')} === ${o('moedas')} - ${M.entrada} && newData.child('jogo/id').isString() && ${n('jogo/id')}.length < 40 && ${n('jogo/id')} !== ${o('jogo/id')} && ${n('jogo/em')} === now && ${n('jogo/pago')} === false && ${mesmoDia})`,
+  `(data.exists() && ${op('premio')} && ${o('jogo/pago')} === false && ${n('jogo/pago')} === true && ${n('jogo/id')} === ${o('jogo/id')} && ${n('jogo/em')} === ${o('jogo/em')} && now >= ${o('jogo/em')} + ${M.espera} && (${[0, 1, 2, 3].map(p => `${n('p')} === ${p}`).join(' || ')}) && ${n('moedas')} === ${o('moedas')} + ${M.premio} - ${n('p')} * ${M.porPonto} && ${mesmoDia})`,
+];
+const fechado = { '.validate': false }, num = { '.validate': 'newData.isNumber()' }, txt = { '.validate': 'newData.isString() && newData.val().length < 40' };
+R.rules.contas = { $uid: {
+  '.read': 'auth != null && auth.uid === $uid',
+  '.write': `auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com' && newData.child('moedas').isNumber() && ${n('moedas')} >= 0 && (${ramos.join(' || ')})`,
+  moedas: num, dia: num, p: num, op: txt, x: txt,
+  jogo: { id: txt, em: num, pago: { '.validate': 'newData.isBoolean()' }, $outro: fechado },
+  itens: { $item: { '.validate': "newData.val() === true && (data.exists() || (newData.parent().parent().child('op').val() === 'compra' && newData.parent().parent().child('x').val() === $item))" } },
+  $outro: fechado,
+} };
+const j = R.rules.mesas.$mesa.jogadores.$uid, { $outro, ...resto } = j; R.rules.mesas.$mesa.jogadores.$uid = { ...resto, tem: { '.validate': 'newData.isBoolean()' }, $outro };
+fs.writeFileSync(f, JSON.stringify(R, null, 2) + '\n'); console.log('database.rules.json ok');

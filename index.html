@@ -1333,7 +1333,10 @@ const Conta = {
   get logado() { return !!(this.user || this.guardada); },
   get dados() { return this.d || this.guardada; },
   get moedas() { return this.dados ? this.dados.moedas : 0; },
-  tem(id) { return !this.ligada || !PRECOS[id] || !!(this.logado && this.dados?.itens?.[id]); },
+  // o verso já vem com o baralho; comprado antes, avulso, ele é descontado do preço do baralho
+  tem(id) { const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
+  desconto(id) { return id[0] === 'b' && this.logado && this.dados?.itens?.['v_' + id.slice(2)] ? PRECOS['v_' + id.slice(2)] : 0; },
+  custo(id) { return PRECOS[id] - this.desconto(id); },
   agora() { return Date.now() + this.dif; },
   dia: t => Math.floor((t - 10800000) / 86400000),
   get podeDia() { return !!this.d && this.dia(this.agora()) > this.dia(this.d.dia); },
@@ -1380,7 +1383,7 @@ const Conta = {
   async sair() { Loja.guardar('cofre', null); await Fire.A.signOut(Fire.auth); },
   pegarDia() { return this.podeDia ? this.fazer({ op: 'dia', moedas: this.d.moedas + MOEDAS.dia, dia: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   pedirSocorro() { return this.podeSocorro ? this.fazer({ op: 'socorro', moedas: this.d.moedas + MOEDAS.socorro, socorro: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
-  comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= PRECOS[id] ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - PRECOS[id], ['itens/' + id]: true }) : Promise.resolve(false); },
+  comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
   podeApostar() { return !!this.d && this.d.moedas >= MOEDAS.entrada; },
   apostou(m) { return !!(m && m.v && m.v.partida && this.d?.jogo?.id === m.v.partida); },
   // paga a entrada quando a partida apostada começa e recebe o prêmio quando ela acaba
@@ -1628,7 +1631,7 @@ const FUNDOS = {
 const Loja = {
   d: (() => { try { return JSON.parse(localStorage.bisca || '{}'); } catch { return {}; } })(),
   guardar(k, v) { this.d[k] = v; try { localStorage.bisca = JSON.stringify(this.d); } catch {} },
-  get op() { if (this.d.opV !== 2) { const { trocaDois, ...o } = this.d.op || {}; this.d.op = o; this.d.opV = 2; } return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] && Conta.tem('b_' + this.d.estilo) ? this.d.estilo : 'classico'; }, get verso() { const v = this.d.verso, e = this.estilo; return Baralhos.V[v] && Conta.tem('v_' + v) ? v : Conta.tem('v_' + e) ? e : 'classico'; }, get cartas() { return this.estilo + '/' + this.verso; },
+  get op() { if (this.d.opV !== 2) { const { trocaDois, ...o } = this.d.op || {}; this.d.op = o; this.d.opV = 2; } return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] && Conta.tem('b_' + this.d.estilo) ? this.d.estilo : 'classico'; }, get versoFixo() { const v = this.d.verso; return Baralhos.V[v] && Conta.tem('v_' + v) ? v : ''; }, get verso() { return this.versoFixo || this.estilo; }, get cartas() { return this.estilo + '/' + this.verso; },
   get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get efeitos() { return this.d.efeitos ?? true; }, get tremida() { return this.d.tremida ?? true; }, get fundo() { return FUNDOS[this.d.fundo] && Conta.tem('f_' + this.d.fundo) ? this.d.fundo : 'azul'; },
   idLocal() { if (!this.d.id) this.guardar('id', 'j' + Math.random().toString(36).slice(2, 12)); return this.d.id; },
 };
@@ -1646,12 +1649,12 @@ function aparencia() {
 
 // ----- pedaços reaproveitados -----
 const MOEDA = '<svg class="mo" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#ffc62e" stroke="#a86a00" stroke-width="1.6"/><circle cx="10" cy="10" r="6" fill="none" stroke="#a86a00" stroke-width="1.1"/><path d="M10 6.200L13 10 10 13.800 7 10Z" fill="#a86a00"/></svg>';
-const preco = id => Conta.tem(id) ? '' : `<em class="preco">${MOEDA}${PRECOS[id]}</em>`;
+const preco = id => Conta.tem(id) ? '' : `<em class="preco">${MOEDA}${Conta.custo(id)}</em>`;
 const saldo = () => `<span class="saldo">${MOEDA}<b>${Conta.moedas}</b><span class="oculto"> moedas</span></span>`;
 // comprou ou trocou de conta: tira os preços do que já é seu e marca o que está em uso
 function marcarPosse() {
-  document.querySelectorAll('[data-item]').forEach(x => { const p = x.querySelector('.preco'), t = Conta.tem(x.dataset.item); if (t && p) p.remove(); else if (!t && !p) x.insertAdjacentHTML('beforeend', preco(x.dataset.item)); });
-  const uso = { estilo: Loja.estilo, verso: Conta.ligada ? Loja.verso : Loja.d.verso || '', fundo: Loja.fundo }; document.querySelectorAll('[data-a=estilo],[data-a=verso],[data-a=fundo]').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === uso[x.dataset.a]));
+  document.querySelectorAll('[data-item]').forEach(x => { const p = x.querySelector('.preco'), t = Conta.tem(x.dataset.item); if (p) p.remove(); if (!t) x.insertAdjacentHTML('beforeend', preco(x.dataset.item)); });
+  const uso = { estilo: Loja.estilo, verso: Loja.versoFixo, fundo: Loja.fundo }; document.querySelectorAll('[data-a=estilo],[data-a=verso],[data-a=fundo]').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === uso[x.dataset.a]));
 }
 // as miniaturas entram aos poucos, para a tela abrir sem engasgar
 function miniaturas() {
@@ -1662,7 +1665,7 @@ function miniaturas() {
 new MutationObserver(() => { if (!miniaturas.on && document.querySelector('[data-m]')) { miniaturas.on = true; requestAnimationFrame(() => requestAnimationFrame(miniaturas)); } }).observe(document.documentElement, { childList: true, subtree: true });
 const porPreco = (o, q) => Object.entries(o).sort((a, b) => PRECOS[q + a[0]] - PRECOS[q + b[0]]);
 const htmlEstilos = () => `<h3>Frente das cartas</h3><div class="estilos" role="group" aria-label="Frente das cartas">${porPreco(Baralhos.E, 'b_').map(([k, e]) => `<button class="est" data-a="estilo" data-k="${k}" data-item="b_${k}" aria-pressed="${k === Loja.estilo}"><span data-m="${k}"></span>${e.nome}${preco('b_' + k)}</button>`).join('')}</div>
-  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[...(Conta.ligada ? [] : [['', { nome: 'Igual à frente' }]]), ...porPreco(Baralhos.V, 'v_')].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === (Conta.ligada ? Loja.verso : Baralhos.V[Loja.d.verso] ? Loja.d.verso : '')}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
+  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...porPreco(Baralhos.V, 'v_')].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === Loja.versoFixo}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
 const htmlAjustes = () => `
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
   <div class="desl"><label for="aVolume">Volume</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
@@ -1674,9 +1677,9 @@ const LISTAFX = [['encartar', 'Encartar'], ['cortar', 'Cortar'], ['cortarAlto', 
 const nomeItem = id => { const k = id.slice(2); return id[0] === 'f' ? `Fundo ${FUNDOS[k][0]}` : id[0] === 'b' ? `Baralho ${Baralhos.E[k].nome}` : `Verso ${Baralhos.V[k].nome}`; };
 let naLoja = '';
 const JANELAS = {
-  comprar: () => { const id = naLoja, k = id.slice(2), falta = PRECOS[id] - Conta.moedas, c = FUNDOS[k];
-    return `${topo(nomeItem(id))}<div class="vitrine">${id[0] === 'b' ? ['Kc', 'Qe', 'Jo', 'Ap'].map(x => carta(x, k)).join('') : id[0] === 'v' ? carta(null, k) : `<i style="--h:${c[1]};--c:${c[2]};--l:${c[3]};--s:${c[4] ? -1 : 1}"></i>`}</div>
-    ${Conta.logado ? `<p class="conta"><span>Preço</span>${MOEDA}<b>${PRECOS[id]}</b></p><p class="conta"><span>Você tem</span>${MOEDA}<b>${Conta.moedas}</b></p><div class="pilha">${falta > 0 ? `<button class="b" disabled>Faltam ${falta} moedas</button><p class="nota">Pegue as ${MOEDAS.dia} moedas do dia ou ganhe partidas.</p>` : '<button class="b" data-a="pagar">Comprar e usar</button>'}</div>` : `<p style="margin:12px 0">Custa ${PRECOS[id]} moedas. Só quem entra com o Google junta moedas.</p><button class="b" data-a="login" style="width:100%">Entrar com o Google</button>`}`; },
+  comprar: () => { const id = naLoja, k = id.slice(2), custo = Conta.custo(id), desc = Conta.desconto(id), falta = custo - Conta.moedas, c = FUNDOS[k], junto = id[0] === 'v' && Baralhos.E[k];
+    return `${topo(nomeItem(id))}<div class="vitrine">${id[0] === 'b' ? ['Kc', 'Qe', 'Jo'].map(x => carta(x, k)).join('') + carta(null, k) : id[0] === 'v' ? carta(null, k) : `<i style="--h:${c[1]};--c:${c[2]};--l:${c[3]};--s:${c[4] ? -1 : 1}"></i>`}</div>${id[0] === 'b' ? `<p class="nota">${desc ? 'Você já tem o verso: ele foi descontado do preço.' : 'O verso vem junto.'}</p>` : junto ? `<p class="nota">Este é só o verso. Ele já vem no baralho ${Baralhos.E[k].nome}, por ${PRECOS['b_' + k]}. Se comprar o verso antes, o valor dele é descontado do baralho.</p>` : ''}
+    ${Conta.logado ? `${desc ? `<p class="conta"><span>Baralho</span>${MOEDA}<b>${PRECOS[id]}</b></p><p class="conta"><span>Verso que você já tem</span><b>−${desc}</b></p>` : ''}<p class="conta"><span>Preço</span>${MOEDA}<b>${custo}</b></p><p class="conta"><span>Você tem</span>${MOEDA}<b>${Conta.moedas}</b></p><div class="pilha">${falta > 0 ? `<button class="b" disabled>Faltam ${falta} moedas</button><p class="nota">Pegue as ${MOEDAS.dia} moedas do dia ou ganhe partidas.</p>` : '<button class="b" data-a="pagar">Comprar e usar</button>'}</div>` : `<p style="margin:12px 0">Custa ${PRECOS[id]} moedas. Só quem entra com o Google junta moedas.</p><button class="b" data-a="login" style="width:100%">Entrar com o Google</button>`}`; },
   visual: () => `${topo('Personalizar')}${htmlVisual()}`,
   ajustes: () => `${topo('Ajustes')}${htmlAjustes()}<h3>Ver os efeitos, do mais fraco ao mais forte</h3><div class="efs">${LISTAFX.map(([k, n]) => `<button data-a="verfx" data-k="${k}">${n}</button>`).join('')}</div>`,
   pausa: () => `${topo(mesa && mesa.solo ? 'Jogo pausado' : 'Pausa')}${mesa && !mesa.solo ? '<p class="nota">A mesa online continua rodando. Você tem 30 segundos para jogar; depois disso, cai uma carta aleatória.</p>' : ''}${htmlAjustes()}
@@ -2058,7 +2061,7 @@ const ACOES = {
   async dia(b) { b.disabled = true; if (await Conta.pegarDia()) { Som.toca('moeda'); aviso(`+${MOEDAS.dia} moedas. Até amanhã!`); } else { aviso('Não deu para pegar as moedas agora.'); if (b.isConnected) b.disabled = false; } },
   async socorro(b) { b.disabled = true; if (await Conta.pedirSocorro()) { Som.toca('moeda'); aviso(`+${MOEDAS.socorro} moedas de socorro. Boa sorte!`); } else { aviso('Não deu para pegar as moedas agora.'); if (b.isConnected) b.disabled = false; } },
   async pagar(b) { const id = naLoja; b.disabled = true; b.textContent = 'Comprando...'; const ok = await Conta.comprar(id); if (!ok) { aviso('A compra não passou. Suas moedas continuam com você.'); if (janela === 'comprar') abrir('comprar', $('janela').dataset.de); return; }
-    Loja.guardar({ b: 'estilo', v: 'verso', f: 'fundo' }[id[0]], id.slice(2)); Som.toca('moeda'); aviso(`Comprado: ${nomeItem(id)}.`); aparencia(); marcarPosse(); if (janela === 'comprar') fechar(); if (!mesa) desenharCapa(); else if (mesa.v.fase !== 'lobby') desenharJogo(); },
+    Loja.guardar({ b: 'estilo', v: 'verso', f: 'fundo' }[id[0]], id.slice(2)); if (id[0] === 'b') Loja.guardar('verso', ''); Som.toca('moeda'); aviso(`Comprado: ${nomeItem(id)}.`); aparencia(); marcarPosse(); if (janela === 'comprar') fechar(); if (!mesa) desenharCapa(); else if (mesa.v.fase !== 'lobby') desenharJogo(); },
   modo(b) { const q = b.dataset.k === '1'; if (q && !Conta.logado) return aviso('Entre com o Google para jogar apostado.'); mesa.enviar({ t: 'op', k: 'aposta', v: q }); },
   comecar() {
     const v = mesa.v; if (v.op.aposta && Conta.ligada) {

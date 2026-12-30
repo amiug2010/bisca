@@ -7,7 +7,10 @@ const Conta = {
   get logado() { return !!(this.user || this.guardada); },
   get dados() { return this.d || this.guardada; },
   get moedas() { return this.dados ? this.dados.moedas : 0; },
-  tem(id) { return !this.ligada || !PRECOS[id] || !!(this.logado && this.dados?.itens?.[id]); },
+  // o verso já vem com o baralho; comprado antes, avulso, ele é descontado do preço do baralho
+  tem(id) { const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
+  desconto(id) { return id[0] === 'b' && this.logado && this.dados?.itens?.['v_' + id.slice(2)] ? PRECOS['v_' + id.slice(2)] : 0; },
+  custo(id) { return PRECOS[id] - this.desconto(id); },
   agora() { return Date.now() + this.dif; },
   dia: t => Math.floor((t - 10800000) / 86400000),
   get podeDia() { return !!this.d && this.dia(this.agora()) > this.dia(this.d.dia); },
@@ -54,7 +57,7 @@ const Conta = {
   async sair() { Loja.guardar('cofre', null); await Fire.A.signOut(Fire.auth); },
   pegarDia() { return this.podeDia ? this.fazer({ op: 'dia', moedas: this.d.moedas + MOEDAS.dia, dia: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   pedirSocorro() { return this.podeSocorro ? this.fazer({ op: 'socorro', moedas: this.d.moedas + MOEDAS.socorro, socorro: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
-  comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= PRECOS[id] ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - PRECOS[id], ['itens/' + id]: true }) : Promise.resolve(false); },
+  comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
   podeApostar() { return !!this.d && this.d.moedas >= MOEDAS.entrada; },
   apostou(m) { return !!(m && m.v && m.v.partida && this.d?.jogo?.id === m.v.partida); },
   // paga a entrada quando a partida apostada começa e recebe o prêmio quando ela acaba

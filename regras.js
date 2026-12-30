@@ -4,7 +4,8 @@ const n = k => `newData.child('${k}').val()`, o = k => `data.child('${k}').val()
 const igual = (...l) => l.map(k => `${n(k)} === ${o(k)}`).join(' && '), mesmaVitoria = igual('vit/em', 'vit/n'), mesmoSocorro = igual('socorro');
 const mesmoDia = `${n('dia')} === ${o('dia')}`, mesmoJogo = ['id', 'em', 'pago'].map(k => `${n('jogo/' + k)} === ${o('jogo/' + k)}`).join(' && ');
 const dia = t => `(${t} - 10800000 - (${t} - 10800000) % 86400000)`;                 // vira à meia-noite de Brasília
-const preco = Object.entries(PRECOS).filter(x => x[1]).reduceRight((r, [k, v]) => `(${n('x')} === '${k}' ? ${v} : ${r})`, '999999999');
+// quem já comprou o verso avulso paga só a diferença no baralho
+const preco = Object.entries(PRECOS).filter(x => x[1]).reduceRight((r, [k, v]) => `(${n('x')} === '${k}' ? ${k[0] === 'b' ? `(data.child('itens/v_${k.slice(2)}').exists() ? ${v - PRECOS['v_' + k.slice(2)]} : ${v})` : v} : ${r})`, '999999999');
 const ramos = [
   `(!data.exists() && ${op('criar')} && ${n('moedas')} === ${M.inicio} && ${n('dia')} === now && !newData.child('itens').exists() && !newData.child('jogo').exists() && !newData.child('vit').exists() && !newData.child('socorro').exists())`,
   `(data.exists() && ${op('dia')} && ${n('moedas')} === ${o('moedas')} + ${M.dia} && ${n('dia')} === now && ${dia('now')} > ${dia(o('dia'))} && ${mesmoJogo} && ${mesmaVitoria} && ${mesmoSocorro})`,

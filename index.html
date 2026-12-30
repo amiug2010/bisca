@@ -570,11 +570,11 @@ Motor.carregarRede([{"e": "F6sOPPG+HzzGFHM8kLwgPJTMEzzgYTQ8xEg2PGdDQDwA3Tk8ve/0O
 // ===== PREÇOS E MOEDAS =====  b_ = frente do baralho, v_ = verso, f_ = cor de fundo.
 // Mudou algo aqui? Rode "node regras.js" e publique o database.rules.json no Firebase: é o banco que cobra.
 const PRECOS = (() => {
-  const b = { classico: 0, gigante: 0, emblemas: 300, caveiras: 600, pixel: 1000, faroeste: 1600, noite: 2500, rubi: 3500, brasa: 5000 }, p = {};
-  for (const k in b) { p['b_' + k] = b[k]; p['v_' + k] = b[k] / 4; }
-  for (const k of ['azulejo', 'trilha', 'ladrilho']) p['v_' + k] = 75;                              // sem baralho: o preço do verso mais barato
-  for (const k of ['mandala', 'marclaro', 'marescuro', 'solclaro', 'solescuro']) p['v_' + k] = 400;   // medianos
-  for (const k of ['verde', 'mar', 'roxo', 'vinho', 'cafe', 'preto', 'ceu', 'rosa', 'branco']) p['f_' + k] = 20;
+  const b = { classico: 0, gigante: 0, emblemas: 75, caveiras: 150, pixel: 250, faroeste: 400, noite: 625, rubi: 875, brasa: 1250 }, p = {};
+  for (const k in b) { /* verso: um quarto da frente, arredondado de 5 em 5 */ p['b_' + k] = b[k]; p['v_' + k] = Math.round(b[k] / 20) * 5; }
+  for (const k of ['azulejo', 'trilha', 'ladrilho']) p['v_' + k] = 20;                              // sem baralho: o preço do verso mais barato
+  for (const k of ['mandala', 'marclaro', 'marescuro', 'solclaro', 'solescuro']) p['v_' + k] = 100;   // medianos
+  for (const k of ['verde', 'mar', 'roxo', 'vinho', 'cafe', 'preto', 'ceu', 'rosa', 'branco']) p['f_' + k] = 5;
   p.f_azul = p.f_areia = 0;
   return p;
 })();

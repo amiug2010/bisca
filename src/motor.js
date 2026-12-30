@@ -163,7 +163,7 @@ const Motor = (() => {
       S.fase = 'jogo'; S.vez = g.l;
       // acabou o monte (3 cartas) ou sobraram 2: uma dupla está com os maiores cortes que ainda não saíram?
       const n = S.sim ? 0 : S.rodada === 7 ? 3 : S.rodada === 8 ? 2 : 0, dono = n ? donosDosMaiores(S, n) : -1;
-      if (dono >= 0) { S.fase = 'maiores'; S.vez = null; S.maiores = { d: dono, n, ok: [] }; }
+      S.maiores = dono >= 0 ? { d: dono, n, ok: [] } : null;       // vale até o fim desta rodada; o jogo não para
     }
     else fimDaMao(S, fx);
     efeitos(S, fx);
@@ -175,19 +175,14 @@ const Motor = (() => {
   }
   // mostra as cartas de todo mundo; o que sobrou vai para a dupla dos maiores cortes
   function revelar(S, l) {
-    if (S.fase !== 'maiores' || dupla(l) !== S.maiores.d) return false;
-    const d = S.maiores.d, valor = S.maos.flat().reduce((s, c) => s + pts(c), 0);
-    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela';
+    if (S.fase !== 'jogo' || !S.maiores || dupla(l) !== S.maiores.d) return false;
+    const d = S.maiores.d, valor = [...S.maos.flat(), ...S.mesa.map(j => j.c)].reduce((s, c) => s + pts(c), 0);
+    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela'; S.vez = null;
     efeitos(S, [{ k: 'revelou', l, d }]); return true;
   }
-  function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
-  // um da dupla prefere continuar; todos = já pode seguir o jogo
-  function continuar(S, l, todos) {
-    if (S.fase !== 'maiores' || (l != null && dupla(l) !== S.maiores.d)) return false;
-    if (l != null && !S.maiores.ok.includes(l)) S.maiores.ok.push(l);
-    if (todos) { S.fase = 'jogo'; S.vez = S.lider; S.maiores = null; }
-    efeitos(S, []); return true;
-  }
+  function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; S.mesa = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
+  // quem prefere continuar deixa de ver os botões; o parceiro ainda pode revelar
+  function continuar(S, l) { if (!S.maiores || dupla(l) !== S.maiores.d || S.maiores.ok.includes(l)) return false; S.maiores.ok.push(l); return true; }
   function fimDaMao(S, fx) {
     const [a, b] = S.pontos, d = a === b ? -1 : a > b ? 0 : 1;
     S.fase = 'fimMao'; S.vez = null;

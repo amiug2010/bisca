@@ -107,7 +107,8 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .b0{transform:translate(-50%,-100%)}.b1{transform:translateY(-100%);border-bottom-right-radius:3px}.b2{transform:translateX(-50%)}.b3{transform:translateY(-100%);border-bottom-left-radius:3px}
 .paisagem .falas{width:min(640px,calc(100vw - 20px))}.paisagem .falas div{grid-template-columns:repeat(4,1fr)}.b1,.b3{max-width:min(190px,43vw)}
 .resp{position:absolute;z-index:13;left:50%;transform:translate(-50%,-100%);display:flex;gap:7px;background:var(--painel);border-radius:16px;padding:7px;box-shadow:var(--sombra)}.resp .b{min-height:44px;padding:6px 15px;white-space:nowrap}
-.maiores{position:absolute;z-index:16;left:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 28px));text-align:center;display:grid;gap:12px;box-shadow:0 0 0 3px var(--botao),var(--sombra)}.maiores h2{font-size:25px;text-wrap:balance}.maiores .b{flex:1}
+.maiores{position:absolute;z-index:16;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);padding:8px 10px;border-radius:15px;text-align:center;display:grid;gap:6px;font-size:15px;line-height:1.2;box-shadow:0 0 0 2.5px var(--botao),var(--sombra);animation:sobe .2s}.maiores div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.maiores .b{min-height:44px;padding:6px 14px}
+.paisagem .maiores{left:10px;transform:none;max-width:230px}
 /* corte e virada */
 .corte{position:absolute;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:14px}
 .corte .caixa{display:grid;gap:14px;justify-items:center;width:min(440px,calc(100vw - 28px))}
@@ -325,7 +326,7 @@ const Motor = (() => {
       S.fase = 'jogo'; S.vez = g.l;
       // acabou o monte (3 cartas) ou sobraram 2: uma dupla está com os maiores cortes que ainda não saíram?
       const n = S.sim ? 0 : S.rodada === 7 ? 3 : S.rodada === 8 ? 2 : 0, dono = n ? donosDosMaiores(S, n) : -1;
-      if (dono >= 0) { S.fase = 'maiores'; S.vez = null; S.maiores = { d: dono, n, ok: [] }; }
+      S.maiores = dono >= 0 ? { d: dono, n, ok: [] } : null;       // vale até o fim desta rodada; o jogo não para
     }
     else fimDaMao(S, fx);
     efeitos(S, fx);
@@ -337,19 +338,14 @@ const Motor = (() => {
   }
   // mostra as cartas de todo mundo; o que sobrou vai para a dupla dos maiores cortes
   function revelar(S, l) {
-    if (S.fase !== 'maiores' || dupla(l) !== S.maiores.d) return false;
-    const d = S.maiores.d, valor = S.maos.flat().reduce((s, c) => s + pts(c), 0);
-    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela';
+    if (S.fase !== 'jogo' || !S.maiores || dupla(l) !== S.maiores.d) return false;
+    const d = S.maiores.d, valor = [...S.maos.flat(), ...S.mesa.map(j => j.c)].reduce((s, c) => s + pts(c), 0);
+    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela'; S.vez = null;
     efeitos(S, [{ k: 'revelou', l, d }]); return true;
   }
-  function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
-  // um da dupla prefere continuar; todos = já pode seguir o jogo
-  function continuar(S, l, todos) {
-    if (S.fase !== 'maiores' || (l != null && dupla(l) !== S.maiores.d)) return false;
-    if (l != null && !S.maiores.ok.includes(l)) S.maiores.ok.push(l);
-    if (todos) { S.fase = 'jogo'; S.vez = S.lider; S.maiores = null; }
-    efeitos(S, []); return true;
-  }
+  function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; S.mesa = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
+  // quem prefere continuar deixa de ver os botões; o parceiro ainda pode revelar
+  function continuar(S, l) { if (!S.maiores || dupla(l) !== S.maiores.d || S.maiores.ok.includes(l)) return false; S.maiores.ok.push(l); return true; }
   function fimDaMao(S, fx) {
     const [a, b] = S.pontos, d = a === b ? -1 : a > b ? 0 : 1;
     S.fase = 'fimMao'; S.vez = null;
@@ -663,7 +659,7 @@ const FALAS = {
 };
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 // quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
-const meusMaiores = (S, l) => S.fase === 'maiores' && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
+const meusMaiores = (S, l) => S.fase === 'jogo' && S.maiores && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
@@ -682,7 +678,7 @@ class Anfitriao {
   marcarPrazo() {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
-    S.dura = S.fase === 'troca' ? 4500 : S.fase === 'maiores' ? 15000 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    S.dura = S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
     if (S.fase === 'jogo' && S.rodada === 9) S.dura = 0;          // última carta desce sozinha
     const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
     S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
@@ -715,7 +711,7 @@ class Anfitriao {
       case 'sinal': return this.sinal(l, a.k);
       case 'maiores':
         if (a.r === 'revelar') ok = Motor.revelar(S, l);
-        else if (S.maiores) ok = Motor.continuar(S, l, [l, (l + 2) % 4].every(x => x === l || this.ehRobo(x) || S.maiores.ok.includes(x)));
+        else if (S.maiores) ok = Motor.continuar(S, l);
         break;
       case 'seguir': if ((this.solo || chefe) && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
@@ -812,10 +808,6 @@ class Anfitriao {
     else if (S.fase === 'troca') {                    // janela para trocar o 2, antes da primeira carta
       const r = [0, 1, 2, 3].find(l => this.ehRobo(l) && Motor.podeTrocar(S, l)); extra = 0;
       ms = Math.max(100, S.fim - Relogio.agora() - (r != null ? 1200 + Math.random() * 1500 : 0)); faz = () => r != null ? Motor.trocarDois(S, r) : Motor.fecharTroca(S);
-    }
-    else if (S.fase === 'maiores') {                  // só robôs na dupla: eles decidem; com gente, espera a escolha
-      const d = S.maiores.d, r = this.ehRobo(d) && this.ehRobo(d + 2); extra = 0;
-      ms = r ? 2200 + Math.random() * 1500 : Math.max(100, S.fim - Relogio.agora()); faz = () => r && Math.random() < .8 ? Motor.revelar(S, d) : Motor.continuar(S, null, true);
     }
     else if (S.fase === 'revela') { ms = 4500; faz = () => Motor.fecharRevela(S); }
     else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }
@@ -1226,7 +1218,7 @@ const JANELAS = {
     <h3>Força e valor</h3><p>Ás 11, sete 10, rei 4, valete 3, dama 2. As outras não valem nada: 6, 5, 4, 3 e 2, nessa ordem.</p>
     <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Ganhar o ponto</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
     <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa. A carta volta para dentro do monte, que é embaralhado de novo.</li><li>Quem recebeu o 2 de trunfo pode trocar pela carta virada, só antes da primeira carta ser jogada.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Quando começa outro ponto, a primeira carta vai para quem levou a última rodada, que também abre.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Os botões aparecem só para a dupla, sem parar o jogo. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Falar, na sua vez você pergunta para a dupla; na vez dela, você pede (corta, enche, deixa ir embora). Todo mundo vê.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 7 segundos pelo seu pedido. “Joga logo!” apressa.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -1312,7 +1304,7 @@ function por(k, c, x, y, r, s, z, de, cls = '') {
 }
 function desenharJogo() {
   mostrar('jogo'); medidas(); const v = mesa.v, eu = meuLugar(), mao = mesa.mao; vivos.forEach(e => e._ok = false);
-  const S = { ...v, maos: { [eu]: mao } }, jogando = ['jogo', 'fimVaza', 'troca', 'maiores', 'revela'].includes(v.fase);
+  const S = { ...v, maos: { [eu]: mao } }, jogando = ['jogo', 'fimVaza', 'troca', 'revela'].includes(v.fase);
   // monte de compras no canto, com a virada por baixo
   const [mx, my] = G.monte, ms = G.deitado ? .62 : .6, comMonte = v.nMonte && jogando;
   if (comMonte) {
@@ -1359,10 +1351,13 @@ function desenharJogo() {
   }
   $('nmonte').hidden = !comMonte; if (comMonte) { $('nmonte').textContent = v.nMonte; $('nmonte').style.left = mx - 3 + 'px'; $('nmonte').style.top = my - 14 + 'px'; }
   $('ultima').hidden = !v.ultima || !jogando; $('ultima').style.top = (G.deitado ? 64 : G.monte[1] - 32) + 'px'; $('ultima').innerHTML = `Última<small>${v.vazas ? `${v.vazas[nos]} × ${v.vazas[1 - nos]}` : ''}</small>`;
-  $('dica').hidden = !(v.fase === 'troca' || (v.fase === 'maiores' && !mesa.maiores) || (minhaVez && !enviada)); $('dica').style.top = (G.deitado ? G.maoY - G.ch / 2 - 22 : G.maoY - G.ch / 2 - 28) + 'px'; tiquetaque();
+  $('dica').hidden = !(v.fase === 'troca' || (minhaVez && !enviada)); $('dica').style.top = (G.deitado ? G.maoY - G.ch / 2 - 22 : G.maoY - G.ch / 2 - 28) + 'px'; tiquetaque();
   $('troca').hidden = !Motor.podeTrocar(v, eu, mao); $('troca').style.top = G.cy - 26 + 'px'; if (v.vira) $('troca').textContent = `Trocar o 2 pelo ${v.vira[0]}`;
   const mj = $('maiores'); const mt = mesa.maiores; mj.hidden = !mt;
-  if (mt) { mj.style.top = G.cy + 'px'; const h = `<h2>${mt === 3 ? 'Vocês têm os três maiores cortes do jogo' : 'Vocês têm os dois maiores trunfos'}</h2><p>Se revelar, os pontos que sobraram vão para vocês. <b id="tmaiores"></b></p><div class="linha"><button class="b" data-a="revelar">Revelar</button><button class="b s" data-a="continuar">Continuar</button></div>`; if (mj._h !== mt + '.' + v.mao) { mj.innerHTML = h; mj._h = mt + '.' + v.mao; } }
+  if (mt) {
+    const h = `<b>${mt === 3 ? 'Vocês têm os três maiores cortes do jogo' : 'Vocês têm os dois maiores trunfos'}</b><div><button class="b" data-a="revelar">Revelar</button><button class="b s" data-a="continuar">Continuar</button></div>`;
+    const ch = mt + '.' + v.mao; if (mj._h !== ch) { mj.innerHTML = h; mj._h = ch; Som.toca('fimMao'); } mj.style.top = (G.deitado ? 62 : G.lug[2][1] + G.ch * .5) + 'px';
+  }
   montarFalas(); $('emo').classList.toggle('chama', conjunto() === 'c'); $('aura').classList.toggle('on', minhaVez || (v.fase === 'corte' && v.cortador === eu));
   desenharCorte(v, eu); desenharResultado(v, nos);
 }
@@ -1372,7 +1367,6 @@ function tiquetaque() {
   const v = mesa && mesa.v; if (!v || !v.fim || $('jogo').hidden || (mesa.solo && mesa.h.pausado)) return;
   const l = v.fase === 'corte' ? v.cortador : v.vez, falta = Math.max(0, Math.min(v.dura, v.fim - Relogio.agora())), s = Math.ceil(falta / 1000), eu = l === meuLugar();
   const b = $('p' + rel(l))?.querySelector('.tempo'); if (b) b.style.transform = `scaleX(${falta / v.dura})`;
-  if (v.fase === 'maiores') { if ($('tmaiores')) $('tmaiores').textContent = s; const h = 'Um instante...'; if ($('dica')._h !== h) $('dica').innerHTML = $('dica')._h = h; $('dica').classList.remove('pressa'); return; }
   if (v.fase === 'troca') { const h = `Troca do 2 · <b>${s}</b>`; if ($('dica')._h !== h) $('dica').innerHTML = $('dica')._h = h; $('dica').classList.remove('pressa'); return; }
   if (!eu) return; const d = $('dica'), c = $('tcorte'); d.classList.toggle('pressa', s <= 5);
   const h = `${v.mesa?.length ? 'Sua vez' : 'Você abre'} · <b>${s}</b>`; if (d._h !== h) d.innerHTML = d._h = h; if (c) c.textContent = s;

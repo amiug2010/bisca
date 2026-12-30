@@ -21,7 +21,7 @@ const FALAS = {
 };
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 // quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
-const meusMaiores = (S, l) => S.fase === 'maiores' && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
+const meusMaiores = (S, l) => S.fase === 'jogo' && S.maiores && S.maiores.d === l % 2 && !S.maiores.ok.includes(l) ? S.maiores.n : 0;
 class Anfitriao {
   constructor({ S, solo, conectado, mudou }) { Object.assign(this, { S, solo, conectado, mudou }); this.fxVisto = S.fx ? S.fx.id : 0; }
   static lobby(op) { return { fase: 'lobby', seq: 0, op: { ...Motor.OPCOES, ...op }, lugares: [null, null, null, null] }; }
@@ -40,7 +40,7 @@ class Anfitriao {
   marcarPrazo() {
     const S = this.S, l = this.deQuem(), j = l != null && S.lugares[l], ch = [S.fase, S.mao, S.rodada, S.mesa && S.mesa.length, l, j && j.robo ? 'r' : ''].join();
     if (S.chPrazo === ch) return; S.chPrazo = ch;
-    S.dura = S.fase === 'troca' ? 4500 : S.fase === 'maiores' ? 15000 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
+    S.dura = S.fase === 'troca' ? 4500 : !j ? 0 : !j.robo && this.conectado(j.uid) ? VEZ : S.fase === 'jogo' && this.esperaDupla(l) ? 7000 : 0;
     if (S.fase === 'jogo' && S.rodada === 9) S.dura = 0;          // última carta desce sozinha
     const fx = S.fx && S.fase !== 'corte' && S.fx.id !== this.fxVisto ? Math.max(0, ...S.fx.l.map(f => TEMPO_FX[f.k] || 0)) : 0;
     S.fim = S.dura ? Relogio.agora() + S.dura + fx : null;
@@ -73,7 +73,7 @@ class Anfitriao {
       case 'sinal': return this.sinal(l, a.k);
       case 'maiores':
         if (a.r === 'revelar') ok = Motor.revelar(S, l);
-        else if (S.maiores) ok = Motor.continuar(S, l, [l, (l + 2) % 4].every(x => x === l || this.ehRobo(x) || S.maiores.ok.includes(x)));
+        else if (S.maiores) ok = Motor.continuar(S, l);
         break;
       case 'seguir': if ((this.solo || chefe) && S.fase === 'fimMao') { Motor.novaMao(S); ok = true; } break;
     }
@@ -170,10 +170,6 @@ class Anfitriao {
     else if (S.fase === 'troca') {                    // janela para trocar o 2, antes da primeira carta
       const r = [0, 1, 2, 3].find(l => this.ehRobo(l) && Motor.podeTrocar(S, l)); extra = 0;
       ms = Math.max(100, S.fim - Relogio.agora() - (r != null ? 1200 + Math.random() * 1500 : 0)); faz = () => r != null ? Motor.trocarDois(S, r) : Motor.fecharTroca(S);
-    }
-    else if (S.fase === 'maiores') {                  // só robôs na dupla: eles decidem; com gente, espera a escolha
-      const d = S.maiores.d, r = this.ehRobo(d) && this.ehRobo(d + 2); extra = 0;
-      ms = r ? 2200 + Math.random() * 1500 : Math.max(100, S.fim - Relogio.agora()); faz = () => r && Math.random() < .8 ? Motor.revelar(S, d) : Motor.continuar(S, null, true);
     }
     else if (S.fase === 'revela') { ms = 4500; faz = () => Motor.fecharRevela(S); }
     else if (S.fase === 'jogo') { ms = espera; faz = () => aqui ? this.cairCarta(vezDe) : this.jogarRobo(vezDe); }

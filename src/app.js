@@ -87,15 +87,14 @@ function desenharLogin(erro) {
 }
 const botaoMoedas = () => Conta.podeDia ? `<button class="b" data-a="dia">Pegar ${MOEDAS.dia} de hoje</button>` : Conta.podeSocorro ? `<button class="b" data-a="socorro">Pegar ${MOEDAS.socorro} de socorro</button>` : '';
 const htmlConta = () => !Conta.ligada ? '' : !Conta.logado ? '<button class="b s" data-a="login">Entrar com o Google para jogar online</button>'
-  : `<div class="cofre">${saldo()}${botaoMoedas() || `<span class="nota">${Conta.falha ? 'Não deu para ler suas moedas.' : Conta.d ? `Amanhã tem mais ${MOEDAS.dia}.` : 'Conectando...'}</span>`}<button class="lk" data-a="sairconta">Sair da conta</button></div>`;
+  : `<div class="cofre">${saldo()}${botaoMoedas() || `<span class="nota">${Conta.falha ? 'Não deu para ler suas moedas.' : Conta.d ? `Amanhã tem mais ${MOEDAS.dia}.` : 'Conectando...'}</span>`}<button class="lk" data-a="sairconta" aria-label="Sair da conta">Sair</button></div>`;
 let semLogin = false;
 function desenharInicio(erro) {
   mostrar('inicio'); const conf = !!Fire.cfg() && (!Conta.ligada || Conta.logado), solo = Conta.logado && Loja.d.solo && Loja.d.solo.uid === (Conta.user?.uid || Conta.guardada?.uid), url = new URLSearchParams(location.search).get('mesa') || '', volta = Loja.d.mesa;
   desenharCapa();
   if (Conta.ligada && !Conta.logado && !semLogin) return desenharLogin(erro);
   $('entrada').innerHTML = `${htmlConta()}${solo ? '<button class="b" data-a="voltarsolo">Continuar a partida apostada</button>' : ''}<div><label for="nome">Seu nome na mesa</label><input class="campo" id="nome" maxlength="14" autocomplete="nickname" placeholder="Ex.: Zé" value="${esc(Loja.nome)}"></div>
-    ${conf ? `${volta && !url ? `<button class="b" data-a="voltar">Voltar para a mesa ${esc(volta)}</button>` : ''}
-    <div class="dupla"><input class="campo" id="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Código da mesa" placeholder="Código da mesa" value="${esc(url.toUpperCase().slice(0, 4))}"><button class="b${url ? '' : ' s'}" data-a="entrar">Entrar</button></div>
+    ${conf ? `<div class="dupla"><input class="campo" id="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Código da mesa" placeholder="Código da mesa" value="${esc((url || volta || '').toUpperCase().slice(0, 4))}"><button class="b${url ? '' : ' s'}" data-a="entrar">Entrar</button></div>
     <button class="b${url ? ' s' : ''}" data-a="criar">Abrir uma mesa</button>` : ''}
     <button class="b${conf ? ' s' : ''}" data-a="treino">Jogar contra robôs</button>
     <button class="b s" data-a="visual">Personalizar</button>
@@ -402,7 +401,7 @@ const naoTem = b => { const id = b.dataset.item; if (!id || Conta.tem(id)) retur
 Conta.aoMudar = () => {
   aparencia(); marcarPosse(); if (janela === 'comprar' && !$('janela').querySelector('button:disabled[data-a=pagar]')) abrir('comprar', $('janela').dataset.de);
   if (mesa) { if (mesa.v) { atualizar(); mesa.conferirMoedas?.(); } }
-  else { const n = $('nome'), c = $('codigo'); if (n && n.value.trim()) Loja.guardar('nome', n.value.trim().slice(0, 14)); const cv = c && c.value, foco = document.activeElement?.id; if ($('entrada').querySelector('button:disabled') && foco === 'codigo') return; desenharInicio(); if (cv && $('codigo')) $('codigo').value = cv; if (foco && ['nome', 'codigo'].includes(foco)) $(foco)?.focus(); }
+  else { const n = $('nome'), c = $('codigo'); if (n && n.value.trim()) Loja.guardar('nome', n.value.trim().slice(0, 14)); const cv = c && c.value, foco = document.activeElement?.id; if ($('entrada').querySelector('button:disabled') && foco === 'codigo') return; desenharInicio(); if (c && $('codigo')) $('codigo').value = cv; if (foco && ['nome', 'codigo'].includes(foco)) $(foco)?.focus(); }
 };
 const ACOES = {
   tela: telaCheia, revelar: () => mesa.enviar({ t: 'maiores', r: 'revelar' }), continuar: () => mesa.enviar({ t: 'maiores', r: 'continuar' }),
@@ -424,7 +423,7 @@ const ACOES = {
   },
   voltarsolo() { const s = Loja.d.solo; if (!s) return desenharInicio(); ACOES.treino(null, s.S); },
   treino(b, salvo) { const n = pegarNome(); if (!n) return; fxVisto = salvo ? -1 : 0; mesa = new MesaTreino(n, m => { mesa = m; atualizar(); }, salvo); mesa.aoFalar = falou; G2.hp = ''; if (salvo) { mesa.h.mudou(mesa.h.S); return mesa.h.dirigir(); } mesa.v = mesa.h.S; mesa.mao = []; atualizar(); },
-  criar: () => online(m => m.criar()), entrar: () => { const c = $('codigo').value.trim(); c.length === 4 ? online(m => m.entrar(c)) : aviso('O código tem 4 letras.'); }, voltar: () => online(m => m.entrar(Loja.d.mesa)),
+  criar: () => online(m => m.criar()), entrar: () => { const c = $('codigo').value.trim(); c.length === 4 ? online(m => m.entrar(c)) : aviso('O código tem 4 letras.'); },
   visual: () => abrir('visual'), ajustes: () => abrir('ajustes'), regras: () => abrir('regras', janela === 'pausa' ? 'pausa' : ''), pausa: () => abrir('pausa'), ultima: () => abrir('ultima'), fechar,
   sair(b) { if (confSair) { confSair = 0; return sairDaMesa(); } confSair = 1; b.textContent = Conta.apostou(mesa) && mesa.v.fase !== 'fimPartida' ? `Você perde a entrada. Toque de novo para sair` : 'Toque de novo para sair'; setTimeout(() => { confSair = 0; if (b.isConnected) b.textContent = 'Sair da mesa'; }, 5000); },
   sairja: sairDaMesa, convidar, lobby: () => mesa.enviar({ t: 'lobby' }), seguir: () => mesa.enviar({ t: 'seguir' }), lugar: b => mesa.enviar({ t: 'lugar', n: +b.dataset.n }), copas: () => mesa.enviar({ t: 'copas' }), troca: () => mesa.enviar({ t: 'troca' }),

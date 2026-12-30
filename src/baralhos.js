@@ -1,4 +1,4 @@
-// ===== BARALHOS: seis estilos desenhados em SVG =====
+// ===== BARALHOS desenhados em SVG =====
 const Baralhos = (() => {
   const F = {
     c: 'M0 9.5C-3 5-10 1-10-4.4-10-8-7.4-10-4.8-10-2.4-10-.8-8.6 0-6.4.8-8.6 2.4-10 4.8-10 7.4-10 10-8 10-4.4 10 1 3 5 0 9.5Z',
@@ -110,15 +110,11 @@ const Baralhos = (() => {
   };
   function giroH(g) { return g + `<g transform="translate(100 0) scale(-1 1)">${g}</g>`; }
   const guarda = {};
-  function svg(carta, est) {
-    const e = E[est] || E.classico, k = est + (carta || 'verso');
-    if (!guarda[k]) {
-      const m = carta ? `<path d="M0 0H100V140H0Z" fill="${e.papel}"/>${e.grao || ''}${e.face(carta[0], carta[1])}` : e.verso();
-      guarda[k] = `<svg viewBox="0 0 100 140" aria-hidden="true">${m}</svg>`;
-    }
-    return guarda[k];
-  }
+  const V = {};                                             // versos: um por baralho e mais os avulsos
+  const daCarta = (carta, est) => guarda[est + carta] || (guarda[est + carta] = `<svg viewBox="0 0 100 140" aria-hidden="true"><path d="M0 0H100V140H0Z" fill="${E[est].papel}"/>${E[est].grao || ''}${E[est].face(carta[0], carta[1])}</svg>`);
+  // o verso vira uma imagem pronta: o navegador pinta uma vez só e reaproveita em todas as cartas
+  const doVerso = k => guarda['v' + k] || (guarda['v' + k] = `<img alt="" draggable="false" decoding="sync" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 100 140">${V[k].verso()}</svg>`)}">`);
   const nome = c => `${VALOR[c[0]] || c[0]} de ${NOME[c[1]]}`;
   const icone = (n, cls = '') => `<svg class="np ${n === 'c' || n === 'o' ? 'verm' : 'pret'} ${cls}" viewBox="-12 -12 24 24" aria-hidden="true"><path d="${F[n]}"/></svg>`;
-  return { E, F, NOME, svg, nome, icone };
+  return { E, V, F, NOME, daCarta, doVerso, nome, icone, naipe, giro, giroH, txt, pips, cantos, POS, verm };
 })();

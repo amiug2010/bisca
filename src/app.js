@@ -7,7 +7,7 @@ const FUNDOS = {
 const Loja = {
   d: (() => { try { return JSON.parse(localStorage.bisca || '{}'); } catch { return {}; } })(),
   guardar(k, v) { this.d[k] = v; try { localStorage.bisca = JSON.stringify(this.d); } catch {} },
-  get op() { if (this.d.opV !== 2) { const { trocaDois, ...o } = this.d.op || {}; this.d.op = o; this.d.opV = 2; } return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] ? this.d.estilo : 'classico'; },
+  get op() { if (this.d.opV !== 2) { const { trocaDois, ...o } = this.d.op || {}; this.d.op = o; this.d.opV = 2; } return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] ? this.d.estilo : 'classico'; }, get verso() { return Baralhos.V[this.d.verso] ? this.d.verso : this.estilo; }, get cartas() { return this.estilo + '/' + this.verso; },
   get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get efeitos() { return this.d.efeitos ?? true; }, get tremida() { return this.d.tremida ?? true; }, get fundo() { return FUNDOS[this.d.fundo] ? this.d.fundo : 'azul'; },
   idLocal() { if (!this.d.id) this.guardar('id', 'j' + Math.random().toString(36).slice(2, 12)); return this.d.id; },
 };
@@ -15,7 +15,7 @@ const Loja = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let mesa = null, janela = null, fxVisto = 0, voltarEm = 0, enviada = null, maoVista = '', vezVista = '', confSair = 0;
-const carta = (c, est = Loja.estilo) => `<div class="c" data-face="${c || ''}" style="--cb:${Baralhos.E[est].borda}">${Baralhos.svg(c, est)}</div>`;
+const carta = (c, k = c ? Loja.estilo : Loja.verso) => `<div class="c" data-face="${c || ''}" style="--cb:${(c ? Baralhos.E : Baralhos.V)[k].borda}">${c ? Baralhos.daCarta(c, k) : Baralhos.doVerso(k)}</div>`;
 
 function aviso(t) { const d = document.createElement('div'); d.textContent = t; $('avisos').append(d); while ($('avisos').children.length > 2) $('avisos').firstChild.remove(); setTimeout(() => d.remove(), 3200); }
 function aparencia() {
@@ -24,8 +24,16 @@ function aparencia() {
 }
 
 // ----- pedaços reaproveitados -----
-const htmlEstilos = () => `<div class="estilos" role="group" aria-label="Estilo das cartas">${Object.entries(Baralhos.E).map(([k, e]) => `<button class="est" data-a="estilo" data-k="${k}" aria-pressed="${k === Loja.estilo}"><span>${carta('Kc', k)}${carta('7e', k)}${carta(null, k)}</span>${e.nome}</button>`).join('')}</div>`;
-const htmlAjustes = () => `<h3>Estilo das cartas</h3>${htmlEstilos()}
+// as miniaturas entram aos poucos, para a tela abrir sem engasgar
+function miniaturas() {
+  const l = document.querySelectorAll('[data-m]'); if (!l.length) return miniaturas.on = false;
+  [...l].slice(0, 4).forEach(x => { const k = x.dataset.m; x.removeAttribute('data-m'); x.innerHTML = k[0] === '/' ? carta(null, k.slice(1) || Loja.estilo) : carta('Kc', k) + carta('7e', k) + carta('Ao', k); });
+  requestAnimationFrame(miniaturas);
+}
+new MutationObserver(() => { if (!miniaturas.on && document.querySelector('[data-m]')) { miniaturas.on = true; requestAnimationFrame(() => requestAnimationFrame(miniaturas)); } }).observe(document.documentElement, { childList: true, subtree: true });
+const htmlEstilos = () => `<h3>Frente das cartas</h3><div class="estilos" role="group" aria-label="Frente das cartas">${Object.entries(Baralhos.E).map(([k, e]) => `<button class="est" data-a="estilo" data-k="${k}" aria-pressed="${k === Loja.estilo}"><span data-m="${k}"></span>${e.nome}</button>`).join('')}</div>
+  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...Object.entries(Baralhos.V)].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}" aria-pressed="${k === (Baralhos.V[Loja.d.verso] ? Loja.d.verso : '')}"><span data-m="/${k}"></span>${e.nome}</button>`).join('')}</div>`;
+const htmlAjustes = () => `${htmlEstilos()}
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
   <div class="desl"><label for="aVolume">Volume</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
   <h3>Efeitos</h3><label class="op"><input type="checkbox" data-pref="efeitos" ${Loja.efeitos ? 'checked' : ''}><span>Efeitos visuais<small>Desligado: ficam só os avisos em texto e os sons.</small></span></label>
@@ -79,16 +87,17 @@ function sairDaMesa() { calar(); if (mesa) mesa.sair(); mesa = null; janela = nu
 function desenharLobby() {
   mostrar('lobby'); const v = mesa.v, eu = v.lugares.findIndex(x => x && x.uid === mesa.uid);
   if (eu < 0) { $('lobbyMeio')._h = ''; $('lobbyMeio').innerHTML = '<div class="caixa pilha"><h2>Mesa cheia</h2><p>Os quatro lugares já estão ocupados.</p><button class="b" data-a="sairja">Voltar</button></div>'; return; }
-  const chefe = mesa.chefe, n = v.lugares.filter(Boolean).length, rol = $('lobby').scrollTop, est = $('lobby').querySelector('.estilos')?.scrollLeft || 0;
+  const chefe = mesa.chefe, n = v.lugares.filter(Boolean).length, rol = $('lobby').scrollTop, est = [...$('lobby').querySelectorAll('.estilos')].map(x => x.scrollLeft);
   const lug = i => { const x = v.lugares[i], on = x && (mesa.solo || x.uid === mesa.uid || mesa.jog[x.uid]?.on); return x ? `<div class="lug l${i} d${i % 2}" style="text-align:center">${esc(x.nome)}<small>${x.uid === mesa.uid ? 'você' : on ? 'na mesa' : 'caiu'}</small></div>` : `<button class="lug v l${i} d${i % 2}" data-a="lugar" data-n="${i}">Livre<small>sentar</small></button>`; };
   const OP = [['asPreso', 'Ás preso', 'O ás de trunfo só sai depois do 7.'], ['trocaDois', 'Trocar o 2 pela virada', 'Só antes da primeira carta ser jogada.'], ['copasVitoria', 'Ponto em copas vale 2', 'Fora isso, ganhar o ponto vale 1.']];
   const html = `<div class="topo"><button class="lk" data-a="sairja">Sair</button><button class="lk bTela" data-a="tela">${txTela()}</button><button class="lk" data-a="ajustes">Ajustes</button></div>
     ${mesa.solo ? '<h2>Mesa de treino</h2>' : `<div class="caixa pilha"><div class="cod"><div><span class="nota">Código da mesa</span><br><b>${mesa.cod}</b></div><button class="b" data-a="convidar">Convidar</button></div></div>`}
     <div class="caixa"><div class="mesinha"><i>${n === 4 ? 'Mesa completa' : 'Lugar livre<br>vira robô'}</i>${[0, 1, 2, 3].map(lug).join('')}</div></div>
     ${chefe ? '<button class="b" data-a="comecar">Começar</button>' : `<p style="text-align:center;font-weight:700">Esperando ${esc(v.lugares.find(x => x && x.uid === mesa.host)?.nome || 'o dono da mesa')} começar</p>`}
-    <div class="caixa"><h3 style="margin-top:0">Suas cartas</h3>${htmlEstilos()}<h3>Regras da mesa</h3>${OP.map(([k, t, d]) => `<label class="op"><input type="checkbox" data-op="${k}" ${v.op[k] ? 'checked' : ''} ${chefe ? '' : 'disabled'}><span>${t}<small>${d}</small></span></label>`).join('')}<button class="lk" data-a="regras" style="padding-left:0">Ver todas as regras</button></div>`;
-  if ($('lobbyMeio')._h === html) return; $('lobbyMeio').innerHTML = $('lobbyMeio')._h = html;
-  $('lobby').scrollTop = rol; $('lobby').querySelector('.estilos').scrollLeft = est;
+    <div class="caixa">${htmlEstilos()}<h3>Regras da mesa</h3>${OP.map(([k, t, d]) => `<label class="op"><input type="checkbox" data-op="${k}" ${v.op[k] ? 'checked' : ''} ${chefe ? '' : 'disabled'}><span>${t}<small>${d}</small></span></label>`).join('')}<button class="lk" data-a="regras" style="padding-left:0">Ver todas as regras</button></div>`;
+  if ($('lobbyMeio')._h === html) return; const velhos = [...$('lobbyMeio').querySelectorAll('.estilos')]; $('lobbyMeio').innerHTML = $('lobbyMeio')._h = html;
+  if (velhos.length) $('lobbyMeio').querySelectorAll('.estilos').forEach((x, i) => x.replaceWith(velhos[i]));
+  $('lobby').scrollTop = rol; $('lobby').querySelectorAll('.estilos').forEach((x, i) => x.scrollLeft = est[i] || 0);
 }
 async function convidar() {
   const u = location.origin + location.pathname + '?mesa=' + mesa.cod, t = `Bora jogar bisca? A mesa é ${mesa.cod}`;
@@ -118,10 +127,10 @@ const tf = (x, y, r, s) => `translate(${x - G.cw / 2}px,${y - G.ch / 2}px) rotat
 function por(k, c, x, y, r, s, z, de, cls = '') {
   let e = vivos.get(k);
   if (!e) {
-    e = document.createElement('div'); e.innerHTML = carta(c); e.dataset.est = Loja.estilo; $('cartas').append(e); vivos.set(k, e);
+    e = document.createElement('div'); e.innerHTML = carta(c); e.dataset.est = Loja.cartas; $('cartas').append(e); vivos.set(k, e);
     e.style.width = G.cw + 'px'; if (de) { e.style.transition = 'none'; e.style.transform = tf(...de); if (de[4] != null) e.style.opacity = 0; e.getBoundingClientRect(); e.style.transition = ''; if (de[4]) { e.style.transitionDelay = de[4] + 'ms'; setTimeout(() => e.style.transitionDelay = '', de[4] + 380); } e.style.opacity = ''; }
   }
-  if (e.dataset.est !== Loja.estilo) { e.innerHTML = carta(c); e.dataset.est = Loja.estilo; }
+  if (e.dataset.est !== Loja.cartas) { e.innerHTML = carta(c); e.dataset.est = Loja.cartas; }
   e.className = 'k ' + cls; e.style.width = G.cw + 'px'; e.style.zIndex = z; e.style.transform = tf(x, y, r, s); e._ok = true;
   return e;
 }
@@ -218,11 +227,11 @@ function tiquetaque() {
 setInterval(tiquetaque, 200);
 let chCorte = '';
 function desenharCorte(v, eu) {
-  const c = $('corte'), meu = v.cortador === eu, ch = v.fase === 'corte' ? `c${v.mao}${meu}${Loja.estilo}${v.lugares[v.cortador].nome}` : v.fase === 'virada' ? `v${v.mao}${Loja.estilo}` : '';
+  const c = $('corte'), meu = v.cortador === eu, ch = v.fase === 'corte' ? `c${v.mao}${meu}${Loja.cartas}${v.lugares[v.cortador].nome}` : v.fase === 'virada' ? `v${v.mao}${Loja.cartas}` : '';
   if (ch === chCorte) return; chCorte = ch; c.hidden = !ch; if (!ch) return;
   const extra = v.acumula ? `<p><b>Este ponto vale mais ${v.acumula}, pelo empate.</b></p>` : '';
   if (v.fase === 'corte') {
-    c.innerHTML = meu ? `<div class="caixa"><h2>Você corta</h2><p>Toque no ponto do baralho onde quer cortar, ou bata copas. Tempo: <b id="tcorte">30</b></p>${extra}<div class="baralho" id="baralho" role="slider" tabindex="0" aria-label="Ponto do corte" aria-valuemin="1" aria-valuemax="39" aria-valuenow="20">${[...Array(20)].map((_, i) => `<div class="c" style="left:calc((100% - 68px)*${i / 19})">${Baralhos.svg(null, Loja.estilo)}</div>`).join('')}</div><button class="b" data-a="copas">Bater copas ${Baralhos.icone('c').replace('class="np verm', 'style="fill:currentColor" class="np')}</button></div>`
+    c.innerHTML = meu ? `<div class="caixa"><h2>Você corta</h2><p>Toque no ponto do baralho onde quer cortar, ou bata copas. Tempo: <b id="tcorte">30</b></p>${extra}<div class="baralho" id="baralho" role="slider" tabindex="0" aria-label="Ponto do corte" aria-valuemin="1" aria-valuemax="39" aria-valuenow="20">${[...Array(20)].map((_, i) => `<div class="c" style="left:calc((100% - 68px)*${i / 19})">${Baralhos.doVerso(Loja.verso)}</div>`).join('')}</div><button class="b" data-a="copas">Bater copas ${Baralhos.icone('c').replace('class="np verm', 'style="fill:currentColor" class="np')}</button></div>`
       : `<div class="caixa"><h2>${esc(nomeDe(v.cortador))} vai cortar</h2><p>Ponto ${v.mao}. ${esc(nomeDe(v.carteador))} dá as cartas.</p>${extra}</div>`;
   } else c.innerHTML = `<div class="caixa vira">${v.bateu ? `<div style="font-size:92px;line-height:1">${Baralhos.icone('c')}</div><h2>Trunfo é copas</h2><p>${esc(nomeDe(v.cortador))} bateu copas.</p>`
       : `${carta(v.virou)}${v.inverteu ? `<div class="avesso" aria-hidden="true">${Baralhos.icone(v.virou[1])}<span class="letra" style="font-size:22px">vira</span>${Baralhos.icone(v.trunfo)}</div>` : ''}<h2>Trunfo é ${Baralhos.NOME[v.trunfo]}</h2>${v.inverteu ? `<p>Saiu ${Baralhos.nome(v.virou).toLowerCase()} no corte: a carta volta para o monte, embaralha de novo e o naipe vira ao avesso.</p>` : ''}`}</div>`;
@@ -361,7 +370,12 @@ const ACOES = {
   ajustes: () => abrir('ajustes'), regras: () => abrir('regras', janela === 'pausa' ? 'pausa' : ''), pausa: () => abrir('pausa'), ultima: () => abrir('ultima'), fechar,
   sair(b) { if (confSair) { confSair = 0; return sairDaMesa(); } confSair = 1; b.textContent = 'Toque de novo para sair'; setTimeout(() => { confSair = 0; if (b.isConnected) b.textContent = 'Sair da mesa'; }, 5000); },
   sairja: sairDaMesa, convidar, comecar: () => mesa.enviar({ t: 'comecar' }), lobby: () => mesa.enviar({ t: 'lobby' }), seguir: () => mesa.enviar({ t: 'seguir' }), lugar: b => mesa.enviar({ t: 'lugar', n: +b.dataset.n }), copas: () => mesa.enviar({ t: 'copas' }), troca: () => mesa.enviar({ t: 'troca' }),
-  estilo(b) { Loja.guardar('estilo', b.dataset.k); document.querySelectorAll('.est').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === b.dataset.k)); Som.toca('carta'); if (!mesa) $('capa').innerHTML = ['Kp', '7c', 'Ac', 'Qe'].map(c => carta(c)).join('') + '<h1>Bisca</h1>'; else if (mesa.v.fase !== 'lobby') desenharJogo(); },
+  estilo(b) {
+    const q = b.dataset.a; Loja.guardar(q, b.dataset.k); document.querySelectorAll(`.est[data-a=${q}]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.k === b.dataset.k)); Som.toca('carta');
+    if (q === 'estilo') document.querySelectorAll('.est[data-a=verso][data-k=""] span').forEach(x => x.innerHTML = carta(null, Loja.estilo));
+    if (!mesa) $('capa').innerHTML = ['Kp', '7c', 'Ac', 'Qe'].map(c => carta(c)).join('') + '<h1>Bisca</h1>'; else if (mesa.v.fase !== 'lobby') desenharJogo();
+  },
+  verso(b) { ACOES.estilo(b); },
   fundo(b) { Loja.guardar('fundo', b.dataset.k); document.querySelectorAll('[data-a=fundo]').forEach(x => x.setAttribute('aria-pressed', x === b)); aparencia(); },
   verfx(b) { if (Efeitos.ocupado()) return; Efeitos.toca(b.dataset.k, { quem: 'Zeca', np: 'p', carta: '7', ganhou: true, sub: 'Zeca: exemplo' }); },
   jogar(e) {

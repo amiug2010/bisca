@@ -159,6 +159,14 @@ class Anfitriao {
         if (this.papoAte) { espera = Math.max(400, this.papoAte - Relogio.agora()); extra = 0; }
       }
     }
+    // dupla só de robôs com os maiores cortes: sempre revela
+    if (S.fase === 'jogo' && S.maiores) {
+      const d = S.maiores.d, ch = S.mao + '.' + S.rodada;
+      if (this.revCh !== ch && S.lugares[d].robo && S.lugares[d + 2].robo) {
+        this.revCh = ch; const l = d + 2 * (Math.random() * 2 | 0);
+        setTimeout(() => { if (this.parado || this.pausado) { this.revCh = ''; return; } if (this.S === S && S.mao + '.' + S.rodada === ch && Motor.revelar(S, l)) this.publicar(); }, extra + 1500);
+      }
+    }
     if (novoFx && S.maos && S.fx.l.some(f => f.k === 'cartas' || f.k === 'recolhe')) this.avisarNovas(TEMPO_FX.cartas);
     if (novoFx) for (const f of S.fx.l) {              // robô elogia a dupla
       const p = f.l != null ? (f.l + 2) % 4 : -1;

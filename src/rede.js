@@ -182,7 +182,7 @@ class Anfitriao {
     if (sim) S.pedido.ok.push(l); else this.recusar(l, 'pessoa');
     if (!this.verPedido()) this.mudou(S); return true;
   }
-  jogarLogo(ms) { this.S.fim = Relogio.agora() + ms; this.dirigir(); }
+  jogarLogo(ms) { this.S.fim = Math.min(this.S.fim || Infinity, Relogio.agora() + ms); this.dirigir(); }
   // alguém falou (só pessoas chegam aqui)
   ouviu(l, k) {
     const S = this.S, f = FALAS[k], p = (l + 2) % 4; if (!f || !S.maos || !S.lugares[l] || S.lugares[l].robo) return;

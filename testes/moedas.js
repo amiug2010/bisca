@@ -1,6 +1,6 @@
 // login, moedas, loja e modo apostado, com o banco de mentira aplicando as regras de verdade
 const N='/home/claude/tools/node_modules/',{chromium}=require(N+'playwright'),fs=require('fs'),A=require('assert'),http=require('http'),srv=require('./servidor.js');srv.iniciar(9003);
-http.createServer((q,r)=>{if(q.url.includes('firebase-config')){r.setHeader('content-type','text/javascript');return r.end(`window.BISCA_FIREBASE={apiKey:'x',projectId:'demo-bisca',databaseURL:'http://localhost:9003?ns=demo-bisca'};window.BISCA_OPCOES={conta:true};`)}r.setHeader('content-type','text/html');r.end(fs.readFileSync(__dirname+'/../index.html'))}).listen(8083);
+http.createServer((q,r)=>{if(q.url.includes('firebase-config')){r.setHeader('content-type','text/javascript');return r.end(`window.BISCA_FIREBASE={apiKey:'x',projectId:'demo-bisca',databaseURL:'http://localhost:9003?ns=demo-bisca'};window.BISCA_OPCOES={conta:true};`)}r.setHeader('content-type','text/html');let h=fs.readFileSync(__dirname+'/../index.html','utf8');if(global.semMissao)h=h.replace('if (!Conta.ligada) return; const hoje','return; const hoje');r.end(h)}).listen(8083);
 const auth=`import{_getProvider,getApp}from'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';import{Component as C}from'https://www.gstatic.com/firebasejs/13.5.1/comp.js';
 const b=o=>btoa(JSON.stringify(o)).replace(/=/g,'');const mk=()=>localStorage.uidG?{uid:localStorage.uidG,displayName:localStorage.nomeG,providerData:[{providerId:'google.com'}]}:null;const a={currentUser:mk(),authStateReady:async()=>{}};
 const L=[],O=[];const tk=()=>a.currentUser?b({alg:'none'})+'.'+b({user_id:a.currentUser.uid,sub:a.currentUser.uid,iat:1,exp:9e9,firebase:{sign_in_provider:'google.com'}})+'.x':null;
@@ -13,6 +13,7 @@ const novo=async(quem,busca='')=>{const c=await br.newContext({viewport:{width:3
  const p=await c.newPage();p.on('pageerror',e=>erros.push(quem+': '+e.stack));p.on('console',m=>/error|warning/.test(m.type())&&erros.push(quem+': '+m.text()));await p.goto('http://localhost:8083/'+busca);return p};
 const ate=async(f,ms,d)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return;await dorme(70)}throw Error('não aconteceu: '+d)};const conta=u=>srv.get('contas/'+u);const foto=(p,n)=>p.screenshot({path:`/tmp/c_${n}.png`});
 // visitante
+global.semMissao=1;      // as missões do dia mudariam os saldos daqui
 const a=await novo('Ana');await a.waitForSelector('[data-a=login]');await foto(a,1);A.equal(await a.locator('[data-a=criar]').count(),0);
 await a.evaluate(()=>window.falhaLogin='auth/unauthorized-domain');await a.click('[data-a=login]');await a.waitForSelector('text=ainda não está liberado');await a.evaluate(()=>window.falhaLogin='');
 await a.click('[data-a=semlogin]');A.equal(await a.locator('[data-a=criar],[data-a=entrar]').count(),0);await foto(a,2);await a.fill('#nome','Ana');await a.click('[data-a=treino]');await a.waitForTimeout(500);await a.click('[data-a=modo][data-k="1"]');A.equal(await a.evaluate(()=>!!mesa.v.op.aposta),false);

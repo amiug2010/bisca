@@ -41,7 +41,7 @@ const Conta = {
     if (!Loja.nome && u.displayName) Loja.guardar('nome', u.displayName.split(' ')[0].slice(0, 14));
     this.parar = Fire.D.onValue(this.r(), s => {
       const v = s.val(); if (!v) { if (!this.criando) { this.criando = true; this.fazer({ op: 'criar', moedas: MOEDAS.inicio, dia: Fire.D.serverTimestamp() }).then(ok => { this.criando = false; if (!ok) this.falha = true, this.aoMudar(); }); } return; }
-      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null, teste: v.teste || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); } this.receber(); this.aoMudar();
+      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null, teste: v.teste || null, miss: v.miss || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); Missoes.pagar(); } this.receber(); this.aoMudar();
     }, e => { console.warn('conta', e.message); this.falha = true; this.aoMudar(); });
     this.aoMudar();
   },

@@ -1,19 +1,22 @@
 // Monta a parte das contas em database.rules.json a partir de src/precos.js.  Uso: node regras.js
 const fs = require('fs'), f = __dirname + '/database.rules.json', R = JSON.parse(fs.readFileSync(f)), { PRECOS, MOEDAS: M } = require('./src/precos.js');
 const n = k => `newData.child('${k}').val()`, o = k => `data.child('${k}').val()`, op = k => `${n('op')} === '${k}'`;
-const igual = (...l) => l.map(k => `${n(k)} === ${o(k)}`).join(' && '), mesmaVitoria = igual('vit/em', 'vit/n'), mesmoSocorro = igual('socorro');
+const igual = (...l) => l.map(k => `${n(k)} === ${o(k)}`).join(' && '), mesmaMissao = igual('miss/em', 'miss/f0', 'miss/f1', 'miss/f2'), mesmaVitoria = igual('vit/em', 'vit/n') + ' && ' + mesmaMissao, mesmoSocorro = igual('socorro');
 const mesmoDia = `${n('dia')} === ${o('dia')}`, mesmoJogo = ['id', 'em', 'pago'].map(k => `${n('jogo/' + k)} === ${o('jogo/' + k)}`).join(' && ');
 const dia = t => `(${t} - 10800000 - (${t} - 10800000) % 86400000)`;                 // vira à meia-noite de Brasília
 // quem já comprou o verso avulso paga só a diferença no baralho
 const preco = Object.entries(PRECOS).filter(x => x[1]).reduceRight((r, [k, v]) => `(${n('x')} === '${k}' ? ${k[0] === 'b' ? `(data.child('itens/v_${k.slice(2)}').exists() ? ${v - PRECOS['v_' + k.slice(2)]} : ${v})` : v} : ${r})`, '999999999');
 const ramos = [
-  `(!data.exists() && ${op('criar')} && ${n('moedas')} === ${M.inicio} && ${n('dia')} === now && !newData.child('itens').exists() && !newData.child('jogo').exists() && !newData.child('vit').exists() && !newData.child('socorro').exists())`,
+  `(!data.exists() && ${op('criar')} && ${n('moedas')} === ${M.inicio} && ${n('dia')} === now && !newData.child('itens').exists() && !newData.child('jogo').exists() && !newData.child('vit').exists() && !newData.child('miss').exists() && !newData.child('socorro').exists())`,
   `(data.exists() && ${op('dia')} && ${n('moedas')} === ${o('moedas')} + ${M.dia} && ${n('dia')} === now && ${dia('now')} > ${dia(o('dia'))} && ${mesmoJogo} && ${mesmaVitoria} && ${mesmoSocorro})`,
   `(data.exists() && ${op('compra')} && newData.child('x').isString() && !data.child('itens').child(${n('x')}).exists() && newData.child('itens').child(${n('x')}).val() === true && ${n('moedas')} === ${o('moedas')} - ${preco} && ${mesmoDia} && ${mesmoJogo} && ${mesmaVitoria} && ${mesmoSocorro})`,
   `(data.exists() && ${op('aposta')} && ${n('moedas')} === ${o('moedas')} - ${M.entrada} && newData.child('jogo/id').isString() && ${n('jogo/id')}.length < 40 && ${n('jogo/id')} !== ${o('jogo/id')} && ${n('jogo/em')} === now && ${n('jogo/pago')} === false && ${mesmoDia} && ${mesmaVitoria} && ${mesmoSocorro})`,
   `(data.exists() && ${op('premio')} && ${o('jogo/pago')} === false && ${n('jogo/pago')} === true && ${n('jogo/id')} === ${o('jogo/id')} && ${n('jogo/em')} === ${o('jogo/em')} && now >= ${o('jogo/em')} + ${M.espera} && (${[0, 1, 2, 3].map(p => `${n('p')} === ${p}`).join(' || ')}) && ${n('moedas')} === ${o('moedas')} + ${M.premio} - ${n('p')} * ${M.porPonto} && ${mesmoDia} && ${mesmaVitoria} && ${mesmoSocorro})`,
   // vitória no modo normal: poucas por dia
-  `(data.exists() && ${op('normal')} && ${n('moedas')} === ${o('moedas')} + ${M.normal} && ${n('vit/em')} === now && ${n('vit/n')} <= ${M.normais} && ${n('vit/n')} === (data.child('vit').exists() && ${dia('now')} === ${dia(o('vit/em'))} ? ${o('vit/n')} + 1 : 1) && ${mesmoDia} && ${mesmoJogo} && ${mesmoSocorro})`,
+  `(data.exists() && ${op('normal')} && ${n('moedas')} === ${o('moedas')} + ${M.normal} && ${n('vit/em')} === now && ${n('vit/n')} <= ${M.normais} && ${n('vit/n')} === (data.child('vit').exists() && ${dia('now')} === ${dia(o('vit/em'))} ? ${o('vit/n')} + 1 : 1) && ${mesmaMissao} && ${mesmoDia} && ${mesmoJogo} && ${mesmoSocorro})`,
+  // missão do dia: cada posição paga uma vez por dia
+  ...M.missoes.map((v, p) => { const hoje = `data.child('miss').exists() && ${dia('now')} === ${dia(o('miss/em'))}`;
+    return `(data.exists() && ${op('missao')} && ${n('p')} === ${p} && ${n('moedas')} === ${o('moedas')} + ${v} && ${n('miss/em')} === now && ${n('miss/f' + p)} === true && (${hoje} ? (${o('miss/f' + p)} !== true && ${igual(...[0, 1, 2].filter(q => q !== p).map(q => 'miss/f' + q))}) : ${[0, 1, 2].filter(q => q !== p).map(q => `!newData.child('miss/f${q}').exists()`).join(' && ')}) && ${mesmoDia} && ${mesmoJogo} && ${igual('vit/em', 'vit/n')} && ${mesmoSocorro})`; }),
   // perfil: só os números dele mudam, e o total de partidas não anda para trás
   `(data.exists() && ${op('perfil')} && newData.child('perfil/j').isNumber() && (!data.child('perfil').exists() || ${n('perfil/j')} >= ${o('perfil/j')}) && ${n('moedas')} === ${o('moedas')} && ${mesmoDia} && ${mesmoJogo} && ${mesmaVitoria} && ${mesmoSocorro})`,
   // socorro: só para quem não consegue pagar a entrada, uma vez por dia
@@ -26,6 +29,7 @@ R.rules.contas = { $uid: {
   moedas: num, dia: num, p: num, socorro: num, vit: { em: num, n: num, $outro: fechado }, op: txt, x: txt,
   jogo: { id: txt, em: num, pago: { '.validate': 'newData.isBoolean()' }, $outro: fechado },
   itens: { $item: { '.validate': "newData.val() === true && (data.exists() || (newData.parent().parent().child('op').val() === 'compra' && newData.parent().parent().child('x').val() === $item))" } },
+  miss: { em: num, ...Object.fromEntries([0, 1, 2].map(q => ['f' + q, { '.validate': 'newData.isBoolean()' }])), $outro: fechado },
   perfil: { ...Object.fromEntries(['j', 'v', 'seq', 'ini', 'melhor', 'rele', 'fundo', 'copas', 'rodou', 'capote', 'gato'].map(k => [k, { '.validate': 'newData.isNumber() && newData.val() >= 0' }])), lote: txt,
     par: { $p: { n: txt, j: num, v: num, $outro: fechado } }, $outro: fechado },
   $outro: fechado,

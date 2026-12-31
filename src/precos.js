@@ -9,5 +9,5 @@ const PRECOS = (() => {
   p.f_azul = p.f_areia = 0;
   return p;
 })();
-const MOEDAS = { inicio: 50, dia: 30, entrada: 10, premio: 30, porPonto: 5, espera: 20000, normal: 5, normais: 3, socorro: 10 };
+const MOEDAS = { inicio: 50, dia: 30, entrada: 10, premio: 30, porPonto: 5, espera: 20000, normal: 5, normais: 3, socorro: 10, missoes: [5, 5, 10] };
 if (typeof module !== 'undefined') module.exports = { PRECOS, MOEDAS };

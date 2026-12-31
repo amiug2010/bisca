@@ -160,9 +160,12 @@ function desenharLobby() {
 }
 const linkMesa = () => location.origin + location.pathname + '?mesa=' + mesa.cod, txConvite = () => `Bora jogar bisca? A mesa é ${mesa.cod}`;
 const ZAP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20l1.300-4.200A8 8 0 1 1 8.300 18.800Z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/><path d="M8.500 10.500h7M8.500 13.700h4.500" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// o celular mostra na janela de compartilhar o ícone que ele guardou para aquele endereço exato. Um link novo não tem ícone, e ele pega
+// emprestado de outro jogo do mesmo site; por isso a página assume o endereço do link enquanto a janela está aberta
+async function compartilhar(d) { const antes = location.href; try { if (d.url) { history.replaceState(null, '', d.url); await new Promise(ok => setTimeout(ok, 250)); } await navigator.share(d); } finally { if (d.url && location.href === d.url) history.replaceState(null, '', antes); } }
 async function convidar() {
   const u = linkMesa(), t = txConvite();
-  try { if (navigator.share) { await navigator.share({ title: 'Bisca', text: t, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { if (navigator.share) { await compartilhar({ title: 'Bisca', text: t, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(`${t}: ${u}`); aviso('Convite copiado. É só colar na conversa.'); } catch { aviso(`Passe o código ${mesa.cod} para eles.`); }
 }
 
@@ -502,7 +505,7 @@ const ACOES = {
   reagir(b) { if (['corte', 'virada', 'fimPartida', 'fimMao'].includes(mesa.v.fase)) return; Reacoes.menu(+b.dataset.l); },
   jogarem(b) { const k = 'z' + b.dataset.k + Reacoes.alvo; Reacoes.menu(); if (Date.now() - ultFala < 1200) return aviso('Calma, uma de cada vez.'); ultFala = Date.now(); mesa.falar(k); },
   amigos: () => { if (semNet()) return aviso('Sem internet. A lista de amigos precisa dela.'); Amigos.acompanhar(); abrir('amigos'); },
-  async amigolink() { const u = location.origin + location.pathname + '?amigo=' + Amigos.eu, t = 'Me adiciona na Bisca'; try { if (navigator.share) { await navigator.share({ title: 'Bisca', text: t, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(`${t}: ${u}`); aviso('Link copiado. É só colar na conversa.'); } catch { aviso('Não deu para copiar o link aqui.'); } },
+  async amigolink() { const u = location.origin + location.pathname + '?amigo=' + Amigos.eu, t = 'Me adiciona na Bisca'; try { if (navigator.share) { await compartilhar({ title: 'Bisca', text: t, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(`${t}: ${u}`); aviso('Link copiado. É só colar na conversa.'); } catch { aviso('Não deu para copiar o link aqui.'); } },
   addamigo(b) { b.disabled = true; Amigos.pedir(b.dataset.u, b.dataset.nome); }, aceitaramigo(b) { b.disabled = true; Amigos.aceitar(b.dataset.u); }, recusaramigo(b) { b.disabled = true; Amigos.recusar(b.dataset.u); },
   tiraramigo(b) { if (!b._c) { b._c = 1; b.textContent = 'Tirar mesmo?'; return; } Amigos.tirar(b.dataset.u); },
   async chamar(b) { b.disabled = true; b.textContent = 'Chamando'; const ok = await Amigos.chamar(b.dataset.u); if (b.isConnected) { b.textContent = ok ? 'Chamado' : 'Chamar'; b.disabled = ok; } },

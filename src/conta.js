@@ -45,7 +45,7 @@ const Conta = {
     this.aoMudar();
   },
   r() { return Fire.D.ref(Fire.db, 'contas/' + this.user.uid); },
-  async fazer(u) { try { await prazo(Fire.D.update(this.r(), u), 12000); return true; } catch (e) { console.warn('conta', u.op, e.message); return false; } },
+  async fazer(u) { if (navigator.onLine === false) return false; try { await prazo(Fire.D.update(this.r(), u), 12000); return true; } catch (e) { console.warn('conta', u.op, e.message); return false; } },
   async entrar() {
     if (/; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent)) return 'O Google não deixa entrar por este navegador. Abra o jogo no Chrome ou no Safari.';
     try { if (!Fire.auth) await prazo(this.preparar(), 15000); const p = new Fire.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); await Fire.A.signInWithPopup(Fire.auth, p); return ''; }
@@ -66,6 +66,7 @@ const Conta = {
     const l = v.lugares.findIndex(x => x && x.uid === m.uid); if (l < 0) return;
     if (!v.op.aposta) {
       if (v.fase !== 'fimPartida' || v.campeao !== l % 2 || Loja.d.normal?.id === v.partida) return;
+      if (navigator.onLine === false) return Loja.guardar('normal', { id: v.partida, n: -1 });
       const n = this.normaisHoje + 1, vale = n <= MOEDAS.normais; Loja.guardar('normal', { id: v.partida, n: vale ? n : 0 });
       if (vale) this.fazer({ op: 'normal', moedas: this.d.moedas + MOEDAS.normal, vit: { em: Fire.D.serverTimestamp(), n } }).then(ok => { if (ok) Som.toca('moeda'); else aviso('Não deu para guardar as moedas desta vitória.'); });
       return;

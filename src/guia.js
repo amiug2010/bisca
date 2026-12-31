@@ -41,4 +41,4 @@ const Guia = {
   },
   sair() { this.tempos.forEach(clearTimeout); this.tempos = []; $('guia').hidden = true; },
 };
-Object.assign(ACOES, { aprender: () => Guia.comecar(), guiasegue: () => Guia.segue(), guiajoga() { sairDaMesa(); if (!Loja.nome) { aviso('Escreva seu nome e toque em Jogar contra robôs.'); return $('nome')?.focus(); } ACOES.treino(); if (mesa) { mesa.enviar({ t: 'op', k: 'nivel', v: 'facil' }); aviso('Deixei os robôs no nível fácil.'); } } });
+Object.assign(ACOES, { aprender: () => Guia.comecar(), guiasegue: () => Guia.segue(), guiajoga() { sairDaMesa(); if (!Loja.nome) { aviso('Escreva seu nome e toque em Contra robôs.'); return $('nome')?.focus(); } ACOES.treino(); if (mesa) { mesa.enviar({ t: 'op', k: 'nivel', v: 'facil' }); aviso('Deixei os robôs no nível fácil.'); } } });

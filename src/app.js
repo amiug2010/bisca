@@ -120,9 +120,9 @@ function desenharInicio(erro) {
   desenharCapa();
   if (Conta.ligada && !Conta.logado && !semLogin) return desenharLogin(erro);
   $('entrada').innerHTML = `${htmlConta()}${solo ? '<button class="b" data-a="voltarsolo">Continuar a partida apostada</button>' : ''}<div><label for="nome">Seu nome na mesa</label><input class="campo" id="nome" maxlength="14" autocomplete="nickname" placeholder="Ex.: Zé" value="${esc(Loja.nome)}"></div>
-    ${conf ? `<div class="dupla"><input class="campo" id="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Código da mesa" placeholder="Código da mesa" value="${esc((url || volta || '').toUpperCase().slice(0, 4))}"><button class="b${url ? '' : ' s'}" data-a="entrar">Entrar</button></div>
+    ${conf ? `<div class="dupla"><input class="campo" id="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Código da mesa" placeholder="Código" value="${esc((url || volta || '').toUpperCase().slice(0, 4))}"><button class="b${url ? '' : ' s'}" data-a="entrar">Entrar</button></div>
     ${Conta.ligada && Conta.logado ? `<div class="dupla"><button class="b${url ? ' s' : ''}" data-a="criar">Abrir uma mesa</button><button class="b s" id="btAmigos" data-a="amigos">${txAmigos()}</button></div>` : `<button class="b${url ? ' s' : ''}" data-a="criar">Abrir uma mesa</button>`}` : ''}
-    <div class="dupla"><button class="b${conf ? ' s' : ''}" data-a="treino">Jogar contra robôs</button><button class="b s" data-a="aprender">Aprender</button></div>
+    <div class="dupla"><button class="b${conf ? ' s' : ''}" data-a="treino">Contra robôs</button><button class="b s" data-a="aprender">Aprender</button></div>
     <div class="meia"><button class="b s" data-a="visual">Personalizar</button><button class="b s" data-a="perfil">Perfil</button></div>
     ${Fire.cfg() ? '' : '<p class="nota">O modo online aparece aqui quando o Firebase estiver configurado.</p>'}${erro ? `<p role="alert"><b>${esc(erro)}</b></p>` : ''}`;
 }
@@ -461,9 +461,12 @@ function calar() { Reacoes.menu(); abrirParceiro(false); $('parc').hidden = true
 // ----- tela cheia: no celular em pé, no computador deitado -----
 const cheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement), txTela = () => cheia() ? 'Tela normal' : 'Tela cheia';
 // ----- app instalado: abre pela tela inicial e joga sem internet contra robôs -----
-const noApp = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches || new URLSearchParams(location.search).has('app');
+// o app abre em "fullscreen"; no navegador, esse modo só aparece quando a própria página pediu tela cheia. Reconhecido uma vez, vale até fechar
+const modoApp = () => navigator.standalone === true || matchMedia('(display-mode:standalone),(display-mode:minimal-ui)').matches || (matchMedia('(display-mode:fullscreen)').matches && !cheia() && !pediuTela);
+let pediuTela = false; const guardaApp = v => { try { return v ? sessionStorage.biscaApp = '1' : sessionStorage.biscaApp; } catch {} };
+const marcaApp = () => { if (!guardaApp() && !modoApp() && !new URLSearchParams(location.search).has('app')) return; guardaApp(1); document.documentElement.classList.add('noapp'); };
 let instalar = null; const semNet = () => navigator.onLine === false;
-if (noApp) document.documentElement.classList.add('noapp');
+marcaApp(); document.addEventListener('visibilitychange', () => { if (!document.hidden) marcaApp(); });
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); instalar = ev; });
 addEventListener('appinstalled', () => { instalar = null; aviso('App instalado. Procure o ícone da Bisca na tela inicial.'); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || (window.BISCA_OPCOES || {}).sw)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e.message));
@@ -471,7 +474,7 @@ async function telaCheia() {
   const d = document, r = d.documentElement;
   if (cheia()) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
   const pedir = r.requestFullscreen || r.webkitRequestFullscreen;
-  if (!pedir) return aviso(/iPhone|iPod/.test(navigator.userAgent) ? 'No iPhone: Compartilhar, depois Adicionar à Tela de Início. Aberto por lá, o jogo fica em tela cheia.' : 'Este navegador não deixa usar a tela cheia.');
+  pediuTela = true; if (!pedir) return aviso(/iPhone|iPod/.test(navigator.userAgent) ? 'No iPhone: Compartilhar, depois Adicionar à Tela de Início. Aberto por lá, o jogo fica em tela cheia.' : 'Este navegador não deixa usar a tela cheia.');
   try { await pedir.call(r, { navigationUI: 'hide' }); } catch { return aviso('Não deu para abrir em tela cheia aqui.'); }
   try { await screen.orientation.lock(matchMedia('(pointer:coarse)').matches ? 'portrait' : 'landscape'); } catch {}
 }

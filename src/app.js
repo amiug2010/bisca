@@ -8,7 +8,7 @@ const Loja = {
   d: (() => { try { return JSON.parse(localStorage.bisca || '{}'); } catch { return {}; } })(),
   guardar(k, v) { this.d[k] = v; try { localStorage.bisca = JSON.stringify(this.d); } catch {} },
   get op() { if (this.d.opV !== 2) { const { trocaDois, ...o } = this.d.op || {}; this.d.op = o; this.d.opV = 2; } return this.d.op || {}; }, get nome() { return this.d.nome || ''; }, get estilo() { return Baralhos.E[this.d.estilo] && Conta.tem('b_' + this.d.estilo) ? this.d.estilo : 'classico'; }, get versoFixo() { const v = this.d.verso; return Baralhos.V[v] && Conta.tem('v_' + v) ? v : ''; }, get verso() { return this.versoFixo || this.estilo; }, get cartas() { return this.estilo + '/' + this.verso; },
-  get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get efeitos() { return this.d.efeitos ?? true; }, get tremida() { return this.d.tremida ?? true; }, get fundo() { return FUNDOS[this.d.fundo] && Conta.tem('f_' + this.d.fundo) ? this.d.fundo : 'azul'; },
+  get brilho() { return this.d.brilho ?? 100; }, get volume() { return this.d.volume ?? 70; }, get musica() { return this.d.musica ?? 50; }, get efeitos() { return this.d.efeitos ?? true; }, get tremida() { return this.d.tremida ?? true; }, get fundo() { return FUNDOS[this.d.fundo] && Conta.tem('f_' + this.d.fundo) ? this.d.fundo : 'azul'; },
   idLocal() { if (!this.d.id) this.guardar('id', 'j' + Math.random().toString(36).slice(2, 12)); return this.d.id; },
 };
 // ===== TELA =====
@@ -19,7 +19,7 @@ const carta = (c, k = c ? Loja.estilo : Loja.verso) => `<div class="c" data-face
 
 function aviso(t) { const d = document.createElement('div'); d.textContent = t; $('avisos').append(d); while ($('avisos').children.length > 2) $('avisos').firstChild.remove(); setTimeout(() => d.remove(), 3200); }
 function aparencia() {
-  const [, h, c, l, clara] = FUNDOS[Loja.fundo], r = document.documentElement; r.dataset.modo = clara ? 'claro' : 'escuro'; r.classList.toggle('semfx', !Loja.efeitos); r.style.setProperty('--h', h); r.style.setProperty('--c', c); r.style.setProperty('--l', l); $('brilho').style.opacity = (100 - Loja.brilho) / 100 * .85; Som.volume(Loja.volume);
+  const [, h, c, l, clara] = FUNDOS[Loja.fundo], r = document.documentElement; r.dataset.modo = clara ? 'claro' : 'escuro'; r.classList.toggle('semfx', !Loja.efeitos); r.style.setProperty('--h', h); r.style.setProperty('--c', c); r.style.setProperty('--l', l); $('brilho').style.opacity = (100 - Loja.brilho) / 100 * .85; Som.volume(Loja.volume); Musica.volume(Loja.musica);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
 }
 
@@ -44,7 +44,8 @@ const htmlEstilos = () => `<h3>Frente das cartas</h3><div class="estilos" role="
   <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...porPreco(Baralhos.V, 'v_')].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === Loja.versoFixo}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
 const htmlAjustes = () => `
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
-  <div class="desl"><label for="aVolume">Volume</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
+  <div class="desl"><label for="aVolume">Sons</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
+  <div class="desl"><label for="aMusica">Música</label><input type="range" id="aMusica" min="0" max="100" step="5" value="${Loja.musica}"><output id="oMusica">${Loja.musica}%</output></div>
   <h3>Efeitos</h3><label class="op"><input type="checkbox" data-pref="efeitos" ${Loja.efeitos ? 'checked' : ''}><span>Efeitos visuais<small>Desligado: ficam só os avisos em texto e os sons.</small></span></label>
   <label class="op"><input type="checkbox" data-pref="tremida" ${Loja.tremida ? 'checked' : ''} ${Loja.efeitos ? '' : 'disabled'}><span>Tremidas e vibração<small>A tela treme; em alguns celulares, o aparelho também vibra.</small></span></label>`;
 const htmlVisual = () => `${Conta.ligada ? `<p class="nota">${Conta.logado ? `Você tem ${saldo()}. Toque em um item com preço para comprar.` : 'Os itens com preço são comprados com moedas. Entre com o Google para juntar as suas.'}</p>` : ''}<h3>Cor de fundo</h3><div class="cores" role="group" aria-label="Cor de fundo">${Object.entries(FUNDOS).map(([k, [n, h, c, l, clara]]) => `<button data-a="fundo" data-k="${k}" data-item="f_${k}" aria-pressed="${k === Loja.fundo}"><i style="--h:${h};--c:${c};--l:${l};--s:${clara ? -1 : 1}"></i>${n}${preco('f_' + k)}</button>`).join('')}</div>
@@ -71,7 +72,7 @@ const JANELAS = {
 ${Conta.ligada ? `<h3>Moedas</h3><ul><li>Conta nova começa com ${MOEDAS.inicio} moedas, e todo dia dá para pegar mais ${MOEDAS.dia}.</li><li>No modo apostado, a entrada custa ${MOEDAS.entrada}. Quem ganha a partida recebe ${MOEDAS.premio}, menos ${MOEDAS.porPonto} para cada ponto que os rivais marcaram.</li><li>No modo normal não tem entrada, e ganhar a partida dá ${MOEDAS.normal} moedas, até ${MOEDAS.normais} vezes por dia.</li><li>Ficou com menos de ${MOEDAS.entrada}? Uma vez por dia dá para pegar ${MOEDAS.socorro} de socorro.</li><li>Sair no meio perde a entrada.</li><li>As moedas são só do jogo: servem para comprar visuais e não valem dinheiro.</li></ul>` : ''}
     <h3>Terminar antes da hora</h3><p>Na pausa, dá para pedir para terminar o jogo agora. Se todos aceitarem, ganha quem está na frente no placar. Empatado, ganha a dupla com mais cortes na mão; se empatar nisso também, perde a dupla de quem pediu.</p>
     <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa. A carta volta para dentro do monte, que é embaralhado de novo.</li><li>Quem recebeu o 2 de trunfo tem 10 segundos para trocar pela carta virada: toque no 2, na virada ou no botão. Se ninguém recebeu o 2, o jogo já começa.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Em todo ponto, quem recebe a primeira carta e abre é o parceiro de quem cortou.</li><li>Se a mesa ligar a opção, cada um vê a mão do parceiro por 5 segundos, antes da primeira carta e quando o monte acaba.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Se saiu um corte grande no meio da rodada, vale o que restou. Os botões aparecem só para a dupla, sem parar o jogo. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Parceiro, marque uma ou mais opções e toque em Mandar. Na vez dele você pede; na sua, você pergunta se ele quer que você jogue aquilo.</li><li>Em 6 de cada 10 vezes, os rivais ouvem o que você fala para o parceiro; nas outras, sai como cochicho e só a dupla vê. Se a pergunta foi cochichada, a resposta também é.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 10 segundos pelo seu pedido. Com “Vai!”, ela decide e joga na hora.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Em todo ponto, quem recebe a primeira carta e abre é o parceiro de quem cortou.</li><li>Se a mesa ligar a opção, cada um vê a mão do parceiro por 5 segundos, antes da primeira carta e quando o monte acaba.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Se saiu um corte grande no meio da rodada, vale o que restou. Os botões aparecem só para a dupla, sem parar o jogo. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Parceiro, marque uma ou mais opções e toque em Mandar. Na vez dele você pede; na sua, você pergunta se ele quer que você jogue aquilo.</li><li>Em 6 de cada 10 vezes, os rivais ouvem o que você fala para o parceiro; nas outras, sai como cochicho e só a dupla vê. Se a pergunta foi cochichada, a resposta também é.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 10 segundos pelo seu pedido. Com o botão “Vai”, ela decide e joga na hora. Com “E aí?”, vocês pedem uma dica um ao outro.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -251,6 +252,14 @@ function perigo() {
   $('perigo').classList.toggle('on', p); if (p && Date.now() - (G2.bate || 0) > 900) { G2.bate = Date.now(); Som.toca('coracao'); Efeitos.vibra([25, 90, 25]); }
 }
 setInterval(perigo, 200);
+// qual música combina com a tela: ambiente no início e na sala; no fim, vitória ou derrota até sair ou começar outra partida
+function musicaDaVez() {
+  if (document.hidden || !Loja.musica) return null; const v = mesa && mesa.v; if (v && Musica.tocando === 'lobby' && !G2.temas) { G2.temas = true; ['vitoria', 'derrota'].forEach((k, i) => setTimeout(() => Musica.preparar(k), 600 + i * 900)); }
+  if (!v || v.fase === 'lobby') return 'lobby';
+  return v.fase === 'fimPartida' && !$('resultado').hidden ? (v.campeao === meuLugar() % 2 ? 'vitoria' : 'derrota') : null;
+}
+setInterval(() => Musica.toca(musicaDaVez()), 250);
+document.addEventListener('visibilitychange', () => { if (document.hidden) Musica.toca(null); });
 // marcas pessoais, guardadas só neste aparelho
 function marcar(o) { const m = { j: 0, v: 0, seq: 0, melhor: 0, rele: 0, gato: 0, ...Loja.d.marcas }; for (const k in o) m[k] += o[k]; if (o.j) { m.seq = o.v ? m.seq + 1 : 0; m.melhor = Math.max(m.melhor, m.seq); } Loja.guardar('marcas', m); }
 function htmlMarcas() {
@@ -376,16 +385,17 @@ function menuFalas(ab) {
 function montarFalas() {
   const d = $('falas'), cj = conjunto(), t = mesa.v.trunfo, tenho = { as: mesa.mao.includes('A' + t), sete: mesa.mao.includes('7' + t) }, ch = cj + +tenho.as + +tenho.sete; if (d.hidden || d.dataset.cj === ch) return; d.dataset.cj = ch;
   const bt = (ks, off) => ks.map(k => `<button data-a="falar" data-k="${k}"${off ? ' disabled' : ''}${FALAS[k].t.length > 22 ? ' class="larga"' : ''}>${FALAS[k].e ? FALAS[k].e + ' ' : ''}${FALAS[k].t}</button>`).join('');
-  d.innerHTML = `<h3>Para a dupla</h3><div class="q4">${bt(['as'], !tenho.as)}${bt(['sete'], !tenho.sete)}${bt(['sim', 'nao'])}</div><div style="margin-top:7px">${bt([cj === 'c' ? 'ce' : 'qe'], !cj)}${bt(['b5'])}</div><h3>Animar</h3><div>${bt(['b1', 'b2', 'b3', 'b4'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p3', 'p4', 'p7'])}</div>`;
+  d.innerHTML = `<h3>Para a dupla</h3><div class="q4">${bt(['as'], !tenho.as)}${bt(['sete'], !tenho.sete)}${bt(['sim', 'nao'])}</div><h3>Animar</h3><div>${bt(['b1', 'b2', 'b3', 'b4', 'b5'])}</div><h3>Provocar</h3><div>${bt(['p1', 'p3', 'p4', 'p7'])}</div>`;
 }
 // ----- parceiro: um painel que se estica para cima, com as opções de marcar -----
 const parc = { aberto: false, marcas: 0, cj: 'c' };
 function abrirParceiro(ab) { parc.aberto = ab; parc.marcas = 0; if (ab) menuFalas(false); if (mesa && mesa.v) montarParceiro(); }
+const parceiroRobo = () => { const x = mesa.v.lugares[(meuLugar() + 2) % 4]; return !!x && (!!x.robo || (!mesa.solo && !mesa.jog[x.uid]?.on)); };
 function montarParceiro() {
   const cj = conjunto(), qual = cj === 'q' ? 'q' : 'c', d = $('parc'); if (qual !== parc.cj) { parc.cj = qual; parc.marcas = 0; }
   const some = !['jogo', 'fimVaza', 'troca', 'espia'].includes(mesa.v.fase); if (some) { parc.aberto = false; parc.marcas = 0; }
-  const ch = [some, cj, parc.aberto, parc.marcas].join(); if (d._ch === ch) return; d._ch = ch; d.hidden = some;
-  d.classList.toggle('aberto', parc.aberto); d.classList.toggle('chama', !!cj); $('vai').hidden = cj !== 'c';
+  const boto = cj === 'c' && parceiroRobo(); const ch = [some, cj, boto, parc.aberto, parc.marcas].join(); if (d._ch === ch) return; d._ch = ch; d.hidden = some;
+  d.classList.toggle('aberto', parc.aberto); d.classList.toggle('chama', !!cj); $('vai').hidden = some || !boto; $('eai').hidden = !cj; $('eai').dataset.k = cj === 'c' ? 'ce' : 'qe';
   $('parcOp').innerHTML = OPCOES_FALA.map(([, c, q], i) => { const t = qual === 'q' ? q + '?' : c; return `<button data-a="marca" data-n="${1 << i}" aria-pressed="${!!(parc.marcas >> i & 1)}"${parc.aberto ? '' : ' tabindex="-1"'}>${t[0].toUpperCase() + t.slice(1)}</button>`; }).join('');
   const b = $('parcBt'); b.textContent = parc.aberto ? 'Mandar' : 'Parceiro'; b.setAttribute('aria-expanded', parc.aberto); b.classList.toggle('pronto', parc.aberto && !!parc.marcas && !!cj);
 }
@@ -411,7 +421,7 @@ function desenharResp() {
   const r = $('resp'); r.hidden = !pergunta; if (!pergunta) return; r.style.top = G.maoY - G.ch / 2 - 48 + 'px';
   r.innerHTML = pergunta.ops.map(k => `<button class="b" data-a="falar" data-k="${k}">${FALAS[k].t}</button>`).join('');
 }
-function calar() { abrirParceiro(false); $('parc').hidden = true; $('parc')._ch = ''; $('pedido').hidden = true; $('pedido')._ch = ''; if (pergunta) clearTimeout(pergunta.t); pergunta = null; $('resp').hidden = true; menuFalas(false); for (let i = 0; i < 4; i++) $('b' + i).hidden = true; $('aura').classList.remove('on'); $('perigo').classList.remove('on'); $('gestos').replaceChildren(); }
+function calar() { abrirParceiro(false); $('parc').hidden = true; $('parc')._ch = ''; $('vai').hidden = true; $('pedido').hidden = true; $('pedido')._ch = ''; if (pergunta) clearTimeout(pergunta.t); pergunta = null; $('resp').hidden = true; menuFalas(false); for (let i = 0; i < 4; i++) $('b' + i).hidden = true; $('aura').classList.remove('on'); $('perigo').classList.remove('on'); $('gestos').replaceChildren(); }
 
 // ----- cliques -----
 // ----- tela cheia: no celular em pé, no computador deitado -----
@@ -445,8 +455,9 @@ const ACOES = {
   emotes: () => menuFalas($('falas').hidden),
   // abre as opções do parceiro; aberto, manda o que estiver marcado e recolhe
   parceiro() { const n = parc.marcas, cj = conjunto(); if (!parc.aberto || !n) return abrirParceiro(!parc.aberto); if (cj !== parc.cj) return aviso('Espere a vez do seu parceiro para mandar.'); if (ACOES.falar(null, cj + n) !== false) abrirParceiro(false); },
+  vai() { $('vai').hidden = true; mesa.enviar({ t: 'vai' }); },
   marca(b) { parc.marcas ^= +b.dataset.n; montarParceiro(); Som.toca('carta'); },
-  falar(b, kk) { const k = kk || b.dataset.k; if (/^[qc][\de]/.test(k) && k[0] !== conjunto() || k === 'vai' && conjunto() !== 'c') return false; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'), false; ultFala = Date.now(); k === 'as' || k === 'sete' ? mesa.enviar({ t: 'sinal', k }) : mesa.falar(k); },
+  falar(b, kk) { const k = kk || b.dataset.k; if (/^[qc][\de]/.test(k) && k[0] !== conjunto()) return false; menuFalas(false); if (Date.now() - ultFala < 1200) return aviso('Calma, uma fala de cada vez.'), false; ultFala = Date.now(); k === 'as' || k === 'sete' ? mesa.enviar({ t: 'sinal', k }) : mesa.falar(k); },
   async login(b) { if (semNet()) return aviso('Sem internet. Você pode jogar sem login, contra robôs.'); b.disabled = true; const de = janela, erro = await Conta.entrar(); if (b.isConnected) b.disabled = false; if (erro) return de || mesa ? aviso(erro) : desenharInicio(erro); if (Conta.user && de === 'comprar') abrir('comprar', $('janela').dataset.de); },
   semlogin() { semLogin = true; desenharInicio(); }, async sairconta() { semLogin = false; await Conta.sair(); },
   async dia(b) { b.disabled = true; if (await Conta.pegarDia()) { Som.toca('moeda'); aviso(`+${MOEDAS.dia} moedas. Até amanhã!`); } else { aviso('Não deu para pegar as moedas agora.'); if (b.isConnected) b.disabled = false; } },
@@ -489,7 +500,7 @@ const ACOES = {
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return; Som.ligar(); if (b.tagName === 'BUTTON' && b.dataset.a !== 'verfx') Som.toca('toque'); ACOES[b.dataset.a]?.(b); });
 document.addEventListener('pointerdown', ev => { if (!$('falas').hidden && !ev.target.closest('#falas,#emo')) menuFalas(false); });
 document.addEventListener('pointerdown', () => Som.ligar(), { capture: true });
-document.addEventListener('input', ev => { const t = ev.target; if (t.id === 'aBrilho' || t.id === 'aVolume') { const k = t.id === 'aBrilho' ? 'brilho' : 'volume'; Loja.guardar(k, +t.value); t.parentNode.querySelector('output').textContent = t.value + '%'; aparencia(); } if (t.id === 'codigo') t.value = t.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+document.addEventListener('input', ev => { const t = ev.target; const ks = { aBrilho: 'brilho', aVolume: 'volume', aMusica: 'musica' }; if (ks[t.id]) { const k = ks[t.id]; Loja.guardar(k, +t.value); t.parentNode.querySelector('output').textContent = t.value + '%'; aparencia(); } if (t.id === 'codigo') t.value = t.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 document.addEventListener('change', ev => { const t = ev.target; if (t.id === 'aVolume') Som.toca('encarte');
   if (t.dataset.pref) { Loja.guardar(t.dataset.pref, t.checked); aparencia(); if (t.dataset.pref === 'efeitos') document.querySelectorAll('[data-pref=tremida]').forEach(x => x.disabled = !t.checked); if (t.checked) Efeitos.tremer(12, 350); }
   if (t.dataset.op) { mesa.enviar({ t: 'op', k: t.dataset.op, v: t.checked }); Loja.guardar('op', { ...Loja.op, [t.dataset.op]: t.checked }); } });

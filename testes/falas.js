@@ -1,6 +1,6 @@
 const {chromium}=require('/home/claude/tools/node_modules/playwright');(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const p=await b.newPage({viewport:{width:360,height:740}});p.on('pageerror',e=>console.log('ERR',e.stack));
 await p.goto('file:///home/claude/bisca/index.html');await p.fill('#nome','Jose');await p.click('[data-a=treino]');await p.click('[data-a=comecar]');
 await p.evaluate(()=>{const h=mesa.h,S=h.S;h.pausar(true);Motor.cortarBaralho(S,S.cortador,9);Motor.distribuir(S);if(S.fase==='troca')Motor.fecharTroca(S);S.vez=S.lider=0;S.fx={id:99,l:[]};h.publicar();h.pausar(false)});await p.waitForTimeout(700);
-await p.click('#emo');await p.waitForTimeout(250);await p.screenshot({path:'/tmp/e0.png'});console.log('pausa no menu',await p.evaluate(()=>mesa.h.pausado));await p.click('[data-k=qe]');await p.waitForTimeout(1100);
+await p.click('#emo');await p.waitForTimeout(250);await p.screenshot({path:'/tmp/e0.png'});console.log('pausa no menu',await p.evaluate(()=>mesa.h.pausado));await p.evaluate(()=>menuFalas(false));await p.click('#eai');await p.waitForTimeout(1100);
 await p.evaluate(()=>{falou(1,'p7');falou(3,'p4')});await p.waitForTimeout(300);await p.screenshot({path:'/tmp/e1.png'});console.log('robô:',await p.textContent('#b2'),'pausado',await p.evaluate(()=>mesa.h.pausado));
 await p.evaluate(()=>{falou(2,'q11')});await p.setViewportSize({width:740,height:360});await p.click('#emo');await p.waitForTimeout(250);await p.screenshot({path:'/tmp/e2.png'});await b.close()})()

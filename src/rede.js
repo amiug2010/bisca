@@ -10,7 +10,7 @@ const FALAS = {
   p1: { t: 'Chora!', e: '😂' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p7: { t: 'Cara de gato vem aí', e: '🐱' },
   b1: { t: 'Boa jogada!', e: '👏' }, b2: { t: 'Vamo pra cima!', e: '💪' }, b3: { t: 'É nossa!', e: '🙌' }, b4: { t: 'Foi mal!', e: '😅' }, b5: { t: 'Joga logo!', e: '⏰' },
   // na minha vez pergunto, na vez da dupla peço; as combinações das quatro opções são montadas logo abaixo
-  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] }, ce: { t: 'E aí?', r: ['corte', 'bisca', 'figura', 'lixo'] }, vai: { t: 'Vai!', e: '👉' },
+  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] }, ce: { t: 'E aí?', r: ['corte', 'bisca', 'figura', 'lixo'] },
   sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Pontinho' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
   corta: { t: 'Corta' }, enche: { t: 'Enche' }, ponto: { t: 'Pontinho' }, deixa: { t: 'Deixa ir embora' }
 };
@@ -22,7 +22,7 @@ for (let n = 1; n < 16; n++) {
 }
 const VALE = { corte: ['corte'], bisca: ['bisca', 'figura'], figura: ['figura'], lixo: ['lixo', 'figura'] };   // o que conta como atender ao pedido
 // falas para o parceiro: podem virar cochicho
-const paraDupla = k => /^[qc][\de]/.test(k) || ['vai', 'sim', 'nao', 'corte', 'bisca', 'figura', 'lixo', 'nada', 'corta', 'enche', 'ponto', 'deixa'].includes(k);
+const paraDupla = k => /^[qc][\de]/.test(k) || ['sim', 'nao', 'corte', 'bisca', 'figura', 'lixo', 'nada', 'corta', 'enche', 'ponto', 'deixa'].includes(k);
 const MANDA = { corte: 'corta', bisca: 'enche', lixo: 'deixa' };
 // quantos dos maiores cortes estão com a minha dupla, se ainda não respondi (os rivais não recebem isso)
 const maoDaDupla = (S, l) => S.fase === 'espia' ? [...S.maos[(l + 2) % 4]] : null;
@@ -103,6 +103,7 @@ class Anfitriao {
       case 'jogar': ok = a.seq === S.seq && Motor.jogar(S, l, String(a.c)); break;
       case 'troca': ok = a.seq === S.seq && Motor.trocarDois(S, l); break;
       case 'sinal': return this.sinal(l, a.k);
+      case 'vai': { const p = (l + 2) % 4; if (S.fase !== 'jogo' || S.vez !== p || !this.ehRobo(p)) return false; this.jogarLogo(300); return true; }      // não é fala: só libera o parceiro robô
       case 'fala': if (!S.maos || !Object.hasOwn(FALAS, a.k) || !paraDupla(a.k)) return false; this.falarDupla(l, a.k); this.ouviu(l, a.k); return true;
       case 'maiores':
         if (a.r === 'revelar') ok = Motor.revelar(S, l);
@@ -123,7 +124,7 @@ class Anfitriao {
   escutam() { return crypto.getRandomValues(new Uint32Array(1))[0] % 10 < 6; }      // 6 em cada 10 vezes os rivais ouvem
   // fala para o parceiro: a mesa toda ouve ou só a dupla. Pergunta ou pedido cochichado tem resposta cochichada
   falarDupla(l, k, coch) {
-    const abre = !!(FALAS[k].r || FALAS[k].c) || k === 'vai', u = this.conversa; if (!abre && u && u.l === (l + 2) % 4 && u.coch && Relogio.agora() - u.em < 20000) coch = true;
+    const abre = !!(FALAS[k].r || FALAS[k].c), u = this.conversa; if (!abre && u && u.l === (l + 2) % 4 && u.coch && Relogio.agora() - u.em < 20000) coch = true;
     coch ??= !this.escutam(); if (abre) this.conversa = { l, coch, em: Relogio.agora() };
     coch ? this.cochichar(l, k) : this.dizer(l, k); return coch;
   }
@@ -180,7 +181,6 @@ class Anfitriao {
     }
     if (S.fase !== 'jogo' || !this.ehRobo(p)) return;
     const dele = S.vez === p;
-    if (k === 'vai') return dele && this.jogarLogo(350);                      // não tem nada a pedir: o parceiro decide já
     if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
       const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
@@ -205,7 +205,6 @@ class Anfitriao {
   // dois robôs em dupla combinando a jogada de l; devolve quanto tempo a conversa leva
   papo(l, at, quer) {
     const S = this.S, p = (l + 2) % 4, r = Math.random(), cartas = Motor.doTipo(S, l, quer), n = { corte: 1, bisca: 2, lixo: 8 }[quer];
-    if (r < .12) { this.diz(p, 'vai', at + 400); return 1300; }
     if (r < .72 && r >= .4) { this.diz(p, 'c' + n, at + 400); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 1900; }
     if (r < .4) { this.diz(l, 'qe', at + 300); this.diz(p, MANDA[quer], at + 1500); if (cartas.length) this.ordem = { ch: S.chPrazo, cartas }; return 2900; }
     const sim = this.quer(p, quer); this.diz(l, 'q' + n, at + 300); this.diz(p, sim ? 'sim' : 'nao', at + 1500); if (sim && cartas.length) this.ordem = { ch: S.chPrazo, cartas };

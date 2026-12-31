@@ -32,7 +32,7 @@ await ps[1].evaluate(()=>mesa.falar('p7'));await Promise.all(ps.map(p=>p.waitFor
 for(const p of ps)await p.evaluate(()=>{window.F=[];const o=mesa.aoFalar;mesa.aoFalar=(l,k,c)=>{F.push(l+k+(c?'*':''));o(l,k,c)};window.B=[];Fire.D.onValue(mesa.r('falas'),s=>B.push(JSON.stringify(s.val())));Fire.D.onValue(mesa.r('maos/'+mesa.uid),s=>B.push(s.val()))});
 await ps[d.indexOf(0)].evaluate(k=>mesa.enviar({t:'sinal',k}),K);
 for(let i=0;i<40;i++){await ps[L].evaluate(k=>mesa.enviar({t:'sinal',k}),K);await ps[L].waitForTimeout(90)}await ps[L].waitForTimeout(500);
-const F=await Promise.all(ps.map(p=>p.evaluate(K=>[F.filter(x=>x==='1'+K).length,F.filter(x=>x==='1'+K+'*').length,F.filter(x=>x[0]==='0').length,B.join().includes('"co"')],K)));F.forEach((f,i)=>console.log('lugar',d[i],'públicas',f[0],'cochichos',f[1]));
+const F=await Promise.all(ps.map(p=>p.evaluate(K=>[F.filter(x=>x==='1'+K).length,F.filter(x=>x==='1'+K+'*').length,F.filter(x=>x[0]==='0').length,B.join().includes('"co":{"l":1,"k":"'+K)],K)));F.forEach((f,i)=>console.log('lugar',d[i],'públicas',f[0],'cochichos',f[1]));
 F.forEach((f,i)=>{A.equal(f[2],0,'quem não tem a carta falou');A.equal(f[3],d[i]%2===1,'cochicho no banco');A.equal(f[1]>0,d[i]%2===1)});await ps[L].evaluate(()=>falou(meuLugar(),'sete',true));await ps[L].screenshot({path:'/tmp/coch.png'});await h.evaluate(()=>mesa.h.pausar(false))}
 // falas para o parceiro: cochichada, nem a pergunta nem a resposta chegam aos rivais; ouvida, chega a todos
 {const d=[];for(const p of ps)d.push((await est(p)).eu);const h=ps[0],par=d.indexOf(3),eu=d.indexOf(1);for(const coch of [true,false]){await h.evaluate(c=>{mesa.h.escutam=()=>!c},coch);for(const p of ps)await p.evaluate(()=>{F.length=0;B.length=0});

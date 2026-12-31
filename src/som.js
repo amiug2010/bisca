@@ -80,5 +80,5 @@ const Som = (() => {
     campeao: t => { metal(t, [392, 494], .15, .1); metal(t + .18, [392, 494], .15, .1); metal(t + .36, [523, 659, 784], 1.2, .11); fogos(t + .8, 3); },
   };
   T.releFundoCopasGato = t => { T.releFundoCopas(t); miado(t + 3.4, 1, 1, .6); miado(t + 4.5, 1.3, .6, .5); miado(t + 5.1, .8, 1.3, .6); fogos(t + 3.8, 6); metal(t + 4.6, [392, 523, 659, 784, 1047], 2.2, .09); };
-  return { ligar, volume, toca(k) { if (!x || !T[k] || !Loja.volume) return; try { T[k](x.currentTime + .02); } catch (e) { console.warn(e); } }, tem: k => k in T };
+  return { ligar, volume, ctx: () => x, toca(k) { if (!x || !T[k] || !Loja.volume) return; try { T[k](x.currentTime + .02); } catch (e) { console.warn(e); } }, tem: k => k in T };
 })();

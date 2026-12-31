@@ -6,7 +6,8 @@ const Motor = (() => {
   const FORCA = ['2', '3', '4', '5', '6', 'Q', 'J', 'K', '7', 'A'];
   const PONTOS = { A: 11, 7: 10, K: 4, J: 3, Q: 2 };
   const AVESSO = { p: 'e', e: 'p', c: 'o', o: 'c' };
-  const OPCOES = { asPreso: true, trocaDois: true, copasVitoria: false, verMao: false, aposta: false };
+  const OPCOES = { asPreso: true, trocaDois: true, copasVitoria: false, verMao: false, aposta: 0, nivel: 'dificil' };
+  const NIVEIS = ['facil', 'normal', 'dificil'];
   const val = c => c[0], np = c => c[1], pts = c => PONTOS[c[0]] || 0, forca = c => FORCA.indexOf(c[0]);
   const dupla = l => l % 2;
   const alto = c => val(c) === '7' || val(c) === 'A';
@@ -22,7 +23,7 @@ const Motor = (() => {
     return b;
   }
   function novaPartida(opcoes, rnd = sorteio) {
-    const S = { v: 1, seq: 0, op: { ...OPCOES, ...opcoes }, placar: [0, 0], carteador: rnd(4), mao: 0, fx: { id: 0, l: [] }, acumula: 0 };
+    const S = { v: 1, seq: 0, op: { ...OPCOES, ...opcoes }, placar: [0, 0], carteador: rnd(4), mao: 0, fx: { id: 0, l: [] }, acumula: 0, est: { p: [0, 0, 0, 0], b: [0, 0, 0, 0], m: null } };
     novaMao(S, rnd);
     return S;
   }
@@ -128,6 +129,7 @@ const Motor = (() => {
       if (c === 'A' + S.trunfo && sete && dupla(sete.l) !== dupla(l)) {
         const fundo = S.mesa.length === 4 && S.mesa[0] === sete;   // o 7 abriu a rodada e o ás fechou
         fx.push({ k: 'rele' + (fundo ? 'Fundo' : '') + (copas ? 'Copas' : ''), l });
+        lance(S, fx[0].k, l, c, 200 + (fundo ? 100 : 0) + (copas ? 50 : 0));
         marcar(S, dupla(l), (fundo ? 2 : 1) * (copas ? 2 : 1), fundo ? 'Relé de fundo' : 'Relé');
       } else if (tr && !ehTrunfo(S, antes.c)) fx.push({ k: alto(c) ? 'cortarAlto' : 'cortar', l, c });
       else fx.push({ k: alto(c) ? 'encarte' : 'encartar', l, c });
@@ -138,6 +140,12 @@ const Motor = (() => {
     else { S.vez = null; S.fase = 'fimVaza'; }
     verMaiores(S); efeitos(S, fx);
     return true;
+  }
+  // para o resumo da partida: guarda o lance de maior nota
+  function lance(S, k, l, c, nota) { if (S.sim || !S.est) return; const p = S.mesa.reduce((s, j) => s + pts(j.c), 0); nota += p; if (!S.est.m || nota > S.est.m.nota) S.est.m = { k, l, c, nota, pts: p, t: S.trunfo, mesa: S.mesa.map(j => ({ ...j })) }; }
+  function anotarRodada(S, g) {
+    if (S.sim || !S.est) return; for (const j of S.mesa) { S.est.p[g.l] += pts(j.c); if (dupla(j.l) !== dupla(g.l) && alto(j.c)) S.est.b[j.l]++; }
+    const abriu = S.mesa[0], corte = ehTrunfo(S, g.c) && !ehTrunfo(S, abriu.c); if (g !== abriu && !S.mesa.some(j => j.c === '7' + S.trunfo && g.c === 'A' + S.trunfo && dupla(j.l) !== dupla(g.l))) lance(S, corte ? 'corte' : 'encarte', g.l, g.c, corte ? 20 : 0);
   }
   function trocarDois(S, l) {
     if (!podeTrocar(S, l)) return false;
@@ -156,7 +164,7 @@ const Motor = (() => {
     if (S.fase !== 'fimVaza') return false;
     const g = vencendo(S), d = dupla(g.l), fx = [{ k: 'recolhe', l: g.l }];
     S.pontos[d] += S.mesa.reduce((s, j) => s + pts(j.c), 0);
-    S.vazas[d]++;
+    S.vazas[d]++; anotarRodada(S, g);
     const abriu = S.mesa[0];
     if (S.rodada === 0 && abriu.c === '7' + S.trunfo && g.l === abriu.l) {
       marcar(S, dupla(abriu.l), S.trunfo === 'c' ? 2 : 1, 'Rodou o sete');
@@ -311,7 +319,14 @@ const Motor = (() => {
     return t === 'bisca' ? f.filter(c => pts(c) && pts(c) === Math.max(...v)) : f.filter(c => pts(c) === Math.min(...v) && pts(c) < 10);
   }
   // o que l, que está na vez, deve jogar, pelo que o parceiro p enxerga (sem ver a mão de l)
-  const joga = (S, l, so, ms = 90) => temRede(S) ? robo2(S, l, ms, 400, so) : robo(S, l, ms, 400, so);   // o robô do jogo
+  // nível: vale para os robôs rivais. O parceiro de uma pessoa joga sempre no difícil, e na aposta todos jogam no difícil
+  function nivelDe(S, l) { const x = S.lugares && S.lugares[(l + 2) % 4]; return S.op.aposta || (x && !x.robo) || !NIVEIS.includes(S.op.nivel) ? 'dificil' : S.op.nivel; }
+  function joga(S, l, so, ms) {
+    const n = nivelDe(S, l); if (n === 'dificil' || (so && so.length)) return pensa(S, l, so, ms);
+    if (n === 'normal') return instinto(S, l); const ok = permitidas(S, l);
+    return Math.random() < .3 ? ok[Math.random() * ok.length | 0] : instinto(S, l, PESOS, 9);          // fácil: distraído, e às vezes joga qualquer uma
+  }
+  const pensa = (S, l, so, ms = 90) => temRede(S) ? robo2(S, l, ms, 400, so) : robo(S, l, ms, 400, so);   // o robô do jogo
   function conselho(S, p, ms = 90) {
     const l = S.vez, s = { corte: 0, bisca: 0, lixo: 0 }, n = { corte: 0, bisca: 0, lixo: 0 };
     mundos(S, p, ms, 160, W => {
@@ -372,7 +387,7 @@ const Motor = (() => {
     ok.forEach((c, i) => { const g = grupo(S, c); m[g] = Math.max(m[g] ?? -99, soma[i] / n); });
     const o = Object.values(m).sort((a, b) => b - a); return o[0] - o[1] > .22;
   }
-  return { NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
+  return { NIVEIS, nivelDe, NAIPES, FORCA, AVESSO, OPCOES, val, np, pts, forca, dupla, alto, novaPartida, novaMao, baterCopas, cortarBaralho, distribuir,
     terminar, jogar, revelar, fecharRevela, continuar, donosDosMaiores, fecharEspia, trocarDois, podeTrocar, fecharTroca, recolher, vencendo, trava, permitidas, visao, robo, carregarRede, temRede, joga, neural, robo2, pesoRede: p => { PESO_REDE = p; }, notas, entradas, conselho, obvio, sensatas, doTipo, tipo, instinto, PESOS, ultimaRodada };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

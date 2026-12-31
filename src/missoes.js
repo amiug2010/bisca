@@ -16,6 +16,7 @@ const Missoes = {
   feita(m) { return this.paga(m.i) || (this.n[m.k] || 0) >= m.meta; },
   get feitas() { return this.hoje().filter(m => this.feita(m)).length; },
   conta(o) {
+    if (mesa && mesa.guia) return;
     if (!Conta.ligada) return; const hoje = this.hoje(), antes = hoje.map(m => this.feita(m)), n = { ...this.n }; let mudou = false;
     for (const k in o) if (o[k] && hoje.some(m => m.k === k)) { n[k] = (n[k] || 0) + o[k]; mudou = true; } if (!mudou) return;
     Loja.guardar('miss', { d: this.dia(), q: Perfil.quem(), n }); const novas = hoje.filter((m, i) => !antes[i] && this.feita(m)); if (!novas.length) return;

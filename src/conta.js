@@ -35,13 +35,13 @@ const Conta = {
     })().catch(e => { this.prep = null; throw e; });
   },
   trocou(u) {
-    this.parar?.(); this.parar = null; this.entrei = null; this.pronta = true; this.user = u && u.providerData?.some(p => p.providerId === 'google.com') ? u : null; this.d = null;
+    this.parar?.(); this.parar = null; this.entrei = null; this.pronta = true; Amigos.parar(); this.user = u && u.providerData?.some(p => p.providerId === 'google.com') ? u : null; this.d = null;
     if (!this.user) { Loja.guardar('cofre', null); return this.aoMudar(); }
     const c = Loja.d.cofre; if (c && c.uid === u.uid) this.d = { ...c }; else Loja.guardar('cofre', null);
     if (!Loja.nome && u.displayName) Loja.guardar('nome', u.displayName.split(' ')[0].slice(0, 14));
     this.parar = Fire.D.onValue(this.r(), s => {
       const v = s.val(); if (!v) { if (!this.criando) { this.criando = true; this.fazer({ op: 'criar', moedas: MOEDAS.inicio, dia: Fire.D.serverTimestamp() }).then(ok => { this.criando = false; if (!ok) this.falha = true, this.aoMudar(); }); } return; }
-      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null, teste: v.teste || null, miss: v.miss || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); Missoes.pagar(); } this.receber(); this.aoMudar();
+      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null, teste: v.teste || null, miss: v.miss || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); Missoes.pagar(); Amigos.comecar(); } this.receber(); this.aoMudar();
     }, e => { console.warn('conta', e.message); this.falha = true; this.aoMudar(); });
     this.aoMudar();
   },
@@ -55,11 +55,11 @@ const Conta = {
       return { 'auth/popup-closed-by-user': 'A janela do Google foi fechada antes de terminar.', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Libere os pop-ups e tente de novo.', 'auth/unauthorized-domain': 'Este endereço ainda não está liberado no Firebase.', 'auth/operation-not-allowed': 'O login com o Google está desligado no Firebase.' }[e.code] ?? 'Não deu para entrar. Confira a internet e tente de novo.';
     }
   },
-  async sair() { Loja.guardar('cofre', null); await Fire.A.signOut(Fire.auth); },
+  async sair() { Loja.guardar('cofre', null); if (Amigos.liga) { try { await prazo(Fire.D.update(Amigos.r('pessoas/' + Amigos.eu), { on: false, em: Fire.D.serverTimestamp() }), 3000); } catch {} } await Fire.A.signOut(Fire.auth); },
   pegarDia() { return this.podeDia ? this.fazer({ op: 'dia', moedas: this.d.moedas + MOEDAS.dia, dia: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   pedirSocorro() { return this.podeSocorro ? this.fazer({ op: 'socorro', moedas: this.d.moedas + MOEDAS.socorro, socorro: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   comprar(id) { return this.d && PRECOS[id] && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
-  podeApostar() { return !!this.d && this.d.moedas >= MOEDAS.entrada; },
+  podeApostar(e = MOEDAS.entrada) { return !!this.d && this.d.moedas >= (e || MOEDAS.entrada); },
   apostou(m) { return !!(m && m.v && m.v.partida && this.d?.jogo?.id === m.v.partida); },
   // paga a entrada quando a partida apostada começa e recebe o prêmio quando ela acaba
   acompanhar(m) {
@@ -74,16 +74,19 @@ const Conta = {
     }
     if (v.fase !== 'fimPartida') {
       if (v.mao !== 1 || v.rodada || this.apostou(m) || this.tentou === v.partida) return; this.tentou = v.partida;
-      if (!this.podeApostar()) return aviso('Você não tem moedas para a entrada. Esta partida não vale prêmio para você.');
-      this.fazer({ op: 'aposta', moedas: this.d.moedas - MOEDAS.entrada, jogo: { id: v.partida, em: Fire.D.serverTimestamp(), pago: false } }).then(ok => aviso(ok ? `Valendo! A entrada custou ${MOEDAS.entrada} moedas.` : 'Não deu para cobrar a entrada. Esta partida não vale prêmio para você.'));
+      const e = entradaDe(v), rv = m.solo ? null : [l + 1, l + 3].map(i => v.lugares[i % 4]).find(x => x && !x.robo && m.jog[x.uid]?.on);
+      if (!this.podeApostar(e)) return aviso('Você não tem moedas para a entrada. Esta partida não vale prêmio para você.');
+      this.fazer({ op: 'aposta', moedas: this.d.moedas - e, jogo: { id: v.partida, em: Fire.D.serverTimestamp(), pago: false, e, ...(rv ? { m: m.cod, r: rv.uid } : {}) } }).then(ok => aviso(ok ? `Valendo! A entrada custou ${e} moedas.` : 'Não deu para cobrar a entrada. Esta partida não vale prêmio para você.'));
     } else if (this.apostou(m) && !this.d.jogo.pago && v.campeao === l % 2 && Loja.d.premio?.id !== v.partida) { Loja.guardar('premio', { id: v.partida, p: v.placar[1 - v.campeao] }); this.receber(); }
   },
   receber() {
     const p = Loja.d.premio, j = this.d?.jogo; if (!p || this.recebendo || !this.user) return; if (!j || j.id !== p.id || j.pago) return Loja.guardar('premio', null);
     this.recebendo = true; setTimeout(async () => {
-      const ok = !!this.d && this.d.jogo?.id === p.id && await this.fazer({ op: 'premio', p: p.p, 'jogo/pago': true, moedas: this.d.moedas + ganho(p.p) }); this.recebendo = false;
-      if (ok) { Loja.guardar('premio', null); Som.toca('moeda'); aviso(`+${ganho(p.p)} moedas para você.`); }
+      let vale = 0; const ok = !!this.d && this.d.jogo?.id === p.id && await this.fazer({ op: 'premio', p: p.p, 'jogo/pago': true, moedas: this.d.moedas + (vale = ganho(j, p.p)) }); this.recebendo = false;
+      if (ok) { Loja.guardar('premio', null); Som.toca('moeda'); aviso(`+${vale} moedas para você.`); }
     }, Math.max(0, j.em + MOEDAS.espera + 1000 - this.agora()));
   },
 };
-const ganho = pontosRivais => MOEDAS.premio - MOEDAS.porPonto * pontosRivais;
+const entradaDe = v => (v && v.op && v.op.aposta === true ? 10 : +(v && v.op && v.op.aposta) || 0);
+// quanto a aposta j (a que está na conta) paga, com p pontos dos rivais
+const ganho = (j, p) => { const [t, d] = MESAS[j.e || 10][j.r ? 'gente' : 'robo']; return t - d * p; };

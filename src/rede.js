@@ -36,7 +36,7 @@ const meusMaiores = (S, l) => S.fase === 'jogo' && S.maiores && S.maiores.d === 
 // ----- a cabeça dos robôs: roda num trabalhador à parte, para a tela não engasgar enquanto eles pensam -----
 const Cabeca = {
   contas: {
-    joga: (S, l, so, folga) => Motor.joga(S, l, so, folga ? 220 : 90),
+    joga: (S, l, so, folga) => Motor.joga(S, l, so, folga ? 260 : 90),
     conselho: (S, p) => Motor.conselho(S, p, 80),
     papo: (S, l) => Motor.obvio(S, l) ? null : Motor.conselho(S, (l + 2) % 4, 60),
   },
@@ -101,7 +101,7 @@ class Anfitriao {
     const chefe = uid === this.chefe; let ok = false;
     switch (a.t) {
       case 'lugar': if (S.fase === 'lobby' && a.n >= 0 && a.n < 4 && !S.lugares[a.n]) { S.lugares[a.n] = S.lugares[l]; S.lugares[l] = null; ok = true; } break;
-      case 'op': if (chefe && S.fase === 'lobby' && a.k in Motor.OPCOES) { S.op[a.k] = !!a.v; ok = true; } break;
+      case 'op': if (chefe && S.fase === 'lobby' && a.k in Motor.OPCOES) { S.op[a.k] = a.k === 'aposta' ? (MESAS[+a.v] ? +a.v : 0) : a.k === 'nivel' ? (Motor.NIVEIS.includes(a.v) ? a.v : 'dificil') : !!a.v; ok = true; } break;
       case 'comecar': if (chefe && (S.fase === 'lobby' || S.fase === 'fimPartida')) return this.comecar(), true; break;
       case 'revanche':                                           // mesma mesa, duplas trocadas: em três revanches, cada um joga com todos
         if (S.fase !== 'fimPartida') return false;
@@ -183,8 +183,14 @@ class Anfitriao {
     if (!this.verPedido()) this.mudou(S); return true;
   }
   jogarLogo(ms) { this.S.fim = Math.min(this.S.fim || Infinity, Relogio.agora() + ms); this.dirigir(); }
+  // robô que levou algo: às vezes devolve, às vezes responde
+  reagiu(l, k) {
+    const S = this.S, a = +k[2]; if (!S.maos || !this.ehRobo(a) || a === l) return; const r = Math.random(), junto = a % 2 === l % 2;
+    if (k[1] === 'p' || k[1] === 'f') { if (r < .5) this.diz(a, junto ? 'b3' : 'p1', 1500); } else if (r < .45) this.diz(a, `z${'tc'[Math.random() * 2 | 0]}${l}`, 1500); else if (r < .7) this.diz(a, junto ? 'b4' : 'p3', 1500);
+  }
   // alguém falou (só pessoas chegam aqui)
   ouviu(l, k) {
+    if (Reacoes.ehReacao(k)) return this.reagiu(l, k);
     const S = this.S, f = FALAS[k], p = (l + 2) % 4; if (!f || !S.maos || !S.lugares[l] || S.lugares[l].robo) return;
     if (k === 'b5' && S.fase === 'jogo' && S.vez === p && this.ehRobo(p)) return this.jogarLogo(300);
     if (/^p\d/.test(k)) {
@@ -391,7 +397,7 @@ class MesaOnline {
   async apagar() { this.motivo = 'A mesa fechou: ficou um minuto sem ninguém.'; await Fire.D.set(this.r('meta/host'), this.uid); await Fire.D.remove(this.r()); }
   presenca(on) { return Fire.D.update(this.r('jogadores/' + this.uid), { on, em: on ? Relogio.agora() : Fire.D.serverTimestamp() }); }
   // avisa a mesa se dá para pagar a entrada do modo apostado
-  conferirMoedas() { const t = Conta.podeApostar(); if (this.saiu || !this.v || !Conta.d || t === this.temAntes) return; this.temAntes = t; Fire.D.update(this.r('jogadores/' + this.uid), { tem: t }).catch(() => {}); }
+  conferirMoedas() { const t = Conta.podeApostar(entradaDe(this.v)); if (this.saiu || !this.v || !Conta.d || t === this.temAntes) return; this.temAntes = t; Fire.D.update(this.r('jogadores/' + this.uid), { tem: t }).catch(() => {}); }
   async entrarNaSala() {
     const { set, onValue, ref, onDisconnect, serverTimestamp } = Fire.D, eu = this.r('jogadores/' + this.uid);
     await set(this.r('jogadores/' + this.uid), { nome: this.nome, on: true, em: Relogio.agora(), ...(Conta.ligada ? { tem: Conta.podeApostar() } : {}) });
@@ -414,7 +420,7 @@ class MesaOnline {
       onValue(this.r('pub'), s => { const v = json(s); if (!v) return; this.novoV = v; this.juntar(); }, erro),
       onValue(this.r('falas'), s => {
         const t = s.val() || {}, novo = !this.falasVistas; this.falasVistas ||= {};
-        for (const u in t) { let f; try { f = JSON.parse(t[u]); } catch { continue; } if (this.falasVistas[u] === f.id) continue; this.falasVistas[u] = f.id; if (novo || !this.v || !Object.hasOwn(FALAS, f.k)) continue;
+        for (const u in t) { let f; try { f = JSON.parse(t[u]); } catch { continue; } if (this.falasVistas[u] === f.id) continue; this.falasVistas[u] = f.id; if (novo || !this.v || !(Object.hasOwn(FALAS, f.k) || Reacoes.ehReacao(f.k))) continue;
           const l = /^robo[0-3]$/.test(u) ? +u[4] : this.v.lugares.findIndex(x => x && x.uid === u); if (l < 0) continue;
           this.aoFalar(l, f.k); if (this.h && u.slice(0, 4) !== 'robo') this.h.ouviu(l, f.k); }
       }, erro),

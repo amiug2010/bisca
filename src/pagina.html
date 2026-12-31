@@ -27,18 +27,20 @@
     <span class="monte" id="nmonte"></span><button class="ultima" id="ultima" data-a="ultima"></button>
     <span class="dica" id="dica"></span><button class="b troca" id="troca" data-a="troca">Trocar o 2 pela virada</button>
     <div class="caixa maiores" id="maiores" role="dialog" aria-label="Maiores cortes" hidden></div>
-    <div class="resp" id="resp" hidden></div>
+    <div class="resp" id="resp" hidden></div><div class="reac" id="reac" role="dialog" aria-label="Reagir" hidden></div>
     <button class="b s emo" id="emo" data-a="emotes" aria-expanded="false">Falas</button>
     <button class="b vai" id="vai" data-a="vai" hidden>Vai</button>
     <div class="parc" id="parc" hidden><button class="b s" id="eai" data-a="falar" data-k="qe" hidden>E aí?</button><div class="parcx"><div class="parcm"><div id="parcOp" role="group" aria-label="Falar com o parceiro"></div></div><button class="b s" id="parcBt" data-a="parceiro" aria-expanded="false" aria-controls="parcOp">Parceiro</button></div></div>
     <div class="falas" id="falas" role="dialog" aria-label="Falar na mesa" hidden></div>
     <div class="balao b0" id="b0" hidden></div><div class="balao b1" id="b1" hidden></div><div class="balao b2" id="b2" hidden></div><div class="balao b3" id="b3" hidden></div>
     <div class="corte" id="corte" hidden></div>
+    <div class="guia" id="guia" role="region" aria-label="Lição" aria-live="polite" hidden></div>
     <div class="janela" id="resultado" style="z-index:15" hidden></div>
   </main>
 </div>
 <div class="janela" id="janela" hidden></div>
 <div class="janela" id="pedido" role="dialog" aria-label="Pedido para terminar o jogo" style="z-index:41" hidden></div>
+<div id="chamado" role="alertdialog" aria-label="Convite para a mesa" hidden></div>
 <div id="clarao"></div><div id="gatos"></div><canvas id="fx"></canvas><div id="faixas"></div>
 <div id="avisos" role="status"></div><div class="oculto" id="falado" aria-live="polite"></div>
 <div id="semRede" hidden style="position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:50;background:var(--rosa);color:var(--t2);font-weight:800;border-radius:14px;padding:8px 16px">Sem conexão. Reconectando...</div>

@@ -123,7 +123,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .balao{position:absolute;z-index:18;pointer-events:none;background:#fff;color:#14172b;font-weight:800;font-size:17px;line-height:1.15;padding:9px 14px;border-radius:17px;box-shadow:0 4px 12px #0006;width:max-content;max-width:190px;animation:balao .25s cubic-bezier(.2,1.6,.4,1)}.balao.p{background:#ffd24a}.balao.coch{background:#2b2f4a;color:#dfe5ff;font-style:italic;font-weight:600;font-size:15px;outline:2px dashed #8f9cd0}@keyframes balao{from{scale:.4;opacity:0}}
 .b0{transform:translate(-50%,-100%)}.b1{transform:translateY(-100%);border-bottom-right-radius:3px}.b2{transform:translateX(-50%)}.b3{transform:translateY(-100%);border-bottom-left-radius:3px}
 .paisagem .falas{width:min(640px,calc(100vw - 20px))}.paisagem .falas div{grid-template-columns:repeat(4,1fr)}.b1,.b3{max-width:min(190px,43vw)}
-.resp{position:absolute;z-index:13;left:50%;transform:translate(-50%,-100%);display:flex;gap:7px;background:var(--painel);border-radius:16px;padding:7px;box-shadow:var(--sombra)}.resp .b{min-height:44px;padding:6px 15px;white-space:nowrap}
+.resp{position:absolute;z-index:13;left:50%;transform:translate(-50%,-100%);display:flex;gap:7px;background:var(--painel);border-radius:16px;padding:7px;box-shadow:var(--sombra)}.resp .b{min-height:44px;padding:6px 13px;white-space:nowrap}.resp{width:max-content;max-width:calc(100% - 10px)}.resp .b:nth-child(4){padding-inline:10px;white-space:normal;line-height:1.05;flex:0 1 auto;max-width:100px}
 .maiores{position:absolute;z-index:16;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);padding:8px 10px;border-radius:15px;text-align:center;display:grid;gap:6px;font-size:15px;line-height:1.2;box-shadow:0 0 0 2.5px var(--botao),var(--sombra);animation:sobe .2s}.maiores div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.maiores .b{min-height:44px;padding:6px 14px}
 .paisagem .maiores{left:10px;transform:none;max-width:230px}
 /* corte e virada */
@@ -840,7 +840,7 @@ const FALAS = {
   p1: { t: 'Chora!', e: '😂' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p7: { t: 'Cara de gato vem aí', e: '🐱' },
   b1: { t: 'Boa jogada!', e: '👏' }, b2: { t: 'Vamo pra cima!', e: '💪' }, b3: { t: 'É nossa!', e: '🙌' }, b4: { t: 'Foi mal!', e: '😅' }, b5: { t: 'Joga logo!', e: '⏰' },
   // na minha vez pergunto, na vez da dupla peço; as combinações das quatro opções são montadas logo abaixo
-  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] }, ce: { t: 'E aí?', r: ['corte', 'bisca', 'figura', 'lixo'] },
+  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] },
   sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Pontinho' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
   corta: { t: 'Corta' }, enche: { t: 'Enche' }, ponto: { t: 'Pontinho' }, deixa: { t: 'Deixa ir embora' }
 };
@@ -854,6 +854,8 @@ for (let n = 1; n < 16; n++) {
   FALAS['c' + n] = { t: pede[0].toUpperCase() + pede.slice(1), c: tipos };
   FALAS['q' + n] = { t: `Posso ${junta([...verbos, ...cartas])}?`, q: tipos, r: o.length > 1 ? (['corte', 'bisca', 'lixo'].every(t => tipos.includes(t)) ? tipos : [...tipos, 'nada']).map(t => RESPOSTA[t]) : ['sim', 'nao'] };
 }
+FALAS.c15.t = 'Pode jogar qualquer coisa'; FALAS.q15.t = 'Tô confuso, escolhe aí';
+const ATENDE = { corta: ['corte'], enche: ['bisca'], ponto: ['figura'], deixa: ['lixo'] };                  // minhas respostas ao "e aí?" do parceiro
 const VALE = { corte: ['corte'], bisca: ['bisca', 'figura'], figura: ['figura'], lixo: ['lixo', 'figura'] };   // o que conta como atender ao pedido
 // falas para o parceiro: podem virar cochicho
 const paraDupla = k => /^[qc][\de]/.test(k) || ['sim', 'nao', 'corte', 'bisca', 'figura', 'lixo', 'nada', 'corta', 'enche', 'ponto', 'deixa'].includes(k);
@@ -955,11 +957,12 @@ class Anfitriao {
   // robô cuja dupla é uma pessoa presente: espera o pedido dela antes de jogar
   esperaDupla(l) { return this.ehRobo(l) && !this.ehRobo((l + 2) % 4) && Motor.permitidas(this.S, l).length > 1; }
   diz(l, k, ms = 0) { setTimeout(() => { if (!this.parado && !this.pausado && this.S.maos && this.dizer) paraDupla(k) ? this.falarDupla(l, k) : this.dizer(l, k); }, ms); }
+  costuma() { return Math.random() < .7; }                 // com mais de um tipo de carta, o robô costuma perguntar "e aí?" para a pessoa da dupla
   escutam() { return crypto.getRandomValues(new Uint32Array(1))[0] % 10 < 6; }      // 6 em cada 10 vezes os rivais ouvem
   // fala para o parceiro: a mesa toda ouve ou só a dupla. Pergunta ou pedido cochichado tem resposta cochichada
   falarDupla(l, k, coch) {
-    const abre = !!(FALAS[k].r || FALAS[k].c), u = this.conversa; if (!abre && u && u.l === (l + 2) % 4 && u.coch && Relogio.agora() - u.em < 20000) coch = true;
-    coch ??= !this.escutam(); if (abre) this.conversa = { l, coch, em: Relogio.agora() };
+    const abre = !!(FALAS[k].r || FALAS[k].c), u = this.conversa, ch = this.S.chPrazo; if (u && u.l === (l + 2) % 4 && u.coch && Relogio.agora() - u.em < 20000 && (!abre || (FALAS[k].c && u.ch === ch))) coch = true;
+    coch ??= !this.escutam(); if (abre) this.conversa = { l, coch, ch, em: Relogio.agora() };
     coch ? this.cochichar(l, k) : this.dizer(l, k); return coch;
   }
   provocar(l, ms) {
@@ -1010,18 +1013,15 @@ class Anfitriao {
   ouviu(l, k) {
     const S = this.S, f = FALAS[k], p = (l + 2) % 4; if (!f || !S.maos || !S.lugares[l] || S.lugares[l].robo) return;
     if (k === 'b5' && S.fase === 'jogo' && S.vez === p && this.ehRobo(p)) return this.jogarLogo(300);
-    if (k[0] === 'p') {
+    if (/^p\d/.test(k)) {
       const r = [(l + 1) % 4, (l + 3) % 4].filter(x => this.ehRobo(x)); if (r.length && Math.random() < .5) this.provocar(r[Math.random() * r.length | 0], 1200); return;
     }
     if (S.fase !== 'jogo' || !this.ehRobo(p)) return;
-    const dele = S.vez === p;
-    if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
-      const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
+    const dele = S.vez === p, tipos = f.c || (this.perguntou === S.chPrazo && ATENDE[k]);
+    if (tipos && dele) {                                                      // pediu: o parceiro obedece, se tiver
+      const cartas = tipos.length > 3 ? [] : [...new Set(tipos.flatMap(t => Motor.doTipo(S, p, t)))];      // "qualquer coisa": ele escolhe
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
-      this.pediram = { ch: S.chPrazo, tipos: f.c, coch: !!this.conversa?.coch }; this.jogarLogo(1300);
-    } else if (k === 'ce' && dele) {
-      const ch = S.chPrazo; this.jogarLogo(2600);
-      Cabeca.pede('joga', S, p, null, true).then(c => { if (this.S.chPrazo !== ch || this.parado) return; this.ordem = { ch, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 450); });
+      this.pediram = { ch: S.chPrazo, tipos, coch: !!this.conversa?.coch }; this.jogarLogo(1300);
     }
     else if (k === 'qe' && S.vez === l) { const ch = S.chPrazo; Cabeca.pede('conselho', S, p).then(q => { if (this.S.chPrazo === ch) this.diz(p, MANDA[q], 550); }); }
     else if (f.q && S.vez === l) { const ch = S.chPrazo; this.responder(p, f.q).then(r => { if (this.S.chPrazo === ch) this.diz(p, r, 550); }); }
@@ -1032,7 +1032,8 @@ class Anfitriao {
     return t === 'corte' ? bisca : t === 'lixo' ? !corte && !bisca : corte;
   }
   async responder(p, q) {
-    const S = this.S, jogou = S.mesa.some(j => j.l === p); let ok = q.filter(t => this.quer(p, t));
+    const S = this.S, jogou = S.mesa.some(j => j.l === p); if (q.length > 3) return RESPOSTA[await Cabeca.pede('conselho', S, p)];      // "escolhe aí"
+    let ok = q.filter(t => this.quer(p, t));
     if (jogou || ok.length > 1) { const c = await Cabeca.pede('conselho', S, p); if (jogou) ok = q.filter(t => VALE[c].includes(t)); else if (ok.includes(c)) ok = [c]; }   // já jogou nesta rodada: opina pela mesa
     return q.length === 1 ? (ok.length ? 'sim' : 'nao') : RESPOSTA[ok[0] || 'nada'];
   }
@@ -1088,7 +1089,10 @@ class Anfitriao {
     if (aqui) extra = 0;
     else if (ultima) espera = 800;
     else if (j && S.fase === 'jogo') {
-      if (S.fim && S.dura === ESPERA_DUPLA) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
+      if (S.fim && S.dura === ESPERA_DUPLA) {
+        const ch = S.chPrazo, p = vezDe; if (this.vista !== ch) { this.vista = ch; if (j.robo && this.costuma() && new Set(Motor.permitidas(S, p).map(c => Motor.tipo(S, c))).size > 1) { this.perguntou = ch; setTimeout(() => { if (this.S === S && S.chPrazo === ch && !this.ordem && !this.pediram && this.pensando !== ch) this.diz(p, 'qe'); }, extra + 700); } }
+        espera = Math.max(100, S.fim - Relogio.agora()); extra = 0;
+      }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
         if (this.papoCh !== S.chPrazo) {
           const ch = this.papoCh = S.chPrazo, desde = Relogio.agora() + extra; this.papoAte = 0;
@@ -1805,7 +1809,7 @@ const JANELAS = {
 ${Conta.ligada ? `<h3>Moedas</h3><ul><li>Conta nova começa com ${MOEDAS.inicio} moedas, e todo dia dá para pegar mais ${MOEDAS.dia}.</li><li>No modo apostado, a entrada custa ${MOEDAS.entrada}. Quem ganha a partida recebe ${MOEDAS.premio}, menos ${MOEDAS.porPonto} para cada ponto que os rivais marcaram.</li><li>No modo normal não tem entrada, e ganhar a partida dá ${MOEDAS.normal} moedas, até ${MOEDAS.normais} vezes por dia.</li><li>Ficou com menos de ${MOEDAS.entrada}? Uma vez por dia dá para pegar ${MOEDAS.socorro} de socorro.</li><li>Sair no meio perde a entrada.</li><li>As moedas são só do jogo: servem para comprar visuais e não valem dinheiro.</li></ul>` : ''}
     <h3>Terminar antes da hora</h3><p>Na pausa, dá para pedir para terminar o jogo agora. Se todos aceitarem, ganha quem está na frente no placar. Empatado, ganha a dupla com mais cortes na mão; se empatar nisso também, perde a dupla de quem pediu.</p>
     <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa. A carta volta para dentro do monte, que é embaralhado de novo.</li><li>Quem recebeu o 2 de trunfo tem 10 segundos para trocar pela carta virada: toque no 2, na virada ou no botão. Se ninguém recebeu o 2, o jogo já começa.</li></ul>
-    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Em todo ponto, quem recebe a primeira carta e abre é o parceiro de quem cortou.</li><li>Se a mesa ligar a opção, cada um vê a mão do parceiro por 5 segundos, antes da primeira carta e quando o monte acaba.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Se saiu um corte grande no meio da rodada, vale o que restou. Os botões aparecem só para a dupla, sem parar o jogo. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Parceiro, marque uma ou mais opções e toque em Mandar. Na vez dele você pede (“Corta ou enche”); na sua, você pergunta (“Posso cortar ou encher?”).</li><li>Em 6 de cada 10 vezes, os rivais ouvem o que você fala para o parceiro; nas outras, sai como cochicho e só a dupla vê. Se a pergunta foi cochichada, a resposta também é.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 10 segundos pelo seu pedido. Com o botão “Vai”, ela decide e joga na hora. Com “E aí?”, vocês pedem uma dica um ao outro.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
+    <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Em todo ponto, quem recebe a primeira carta e abre é o parceiro de quem cortou.</li><li>Se a mesa ligar a opção, cada um vê a mão do parceiro por 5 segundos, antes da primeira carta e quando o monte acaba.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Se saiu um corte grande no meio da rodada, vale o que restou. Os botões aparecem só para a dupla, sem parar o jogo. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Parceiro, marque uma ou mais opções e toque em Mandar. Na vez dele você pede (“Corta ou enche”); na sua, você pergunta (“Posso cortar ou encher?”).</li><li>Em 6 de cada 10 vezes, os rivais ouvem o que você fala para o parceiro; nas outras, sai como cochicho e só a dupla vê. Se a pergunta foi cochichada, a resposta também é.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 10 segundos pelo seu pedido. Com o botão “Vai”, ela decide e joga na hora. Com “E aí?”, na sua vez, você pede uma dica. O robô também costuma perguntar “E aí?” para você, e joga o que você responder.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
   ultima: () => { const u = mesa.v.ultima; return `${topo('Última rodada')}<div class="linha">${u.cartas.map(j => `<div style="width:21%;text-align:center;font-size:14px;font-weight:700">${carta(j.c)}<div style="margin-top:6px;overflow:hidden;text-overflow:ellipsis">${esc(nomeDe(j.l))}</div></div>`).join('')}</div><p style="margin-top:14px;text-align:center">Quem levou: <b>${esc(nomeDe(u.l))}</b></p>`; },
 };
@@ -1968,6 +1972,7 @@ function desenharJogo() {
     const h = `<b>${mt === 3 ? 'Vocês têm os três maiores cortes que ainda não saíram' : 'Vocês têm os dois maiores cortes que ainda não saíram'}</b><div><button class="b" data-a="revelar">Revelar</button><button class="b s" data-a="continuar">Continuar</button></div>`;
     const ch = mt + '.' + v.mao; if (mj._h !== ch) { mj.innerHTML = h; mj._h = ch; Som.toca('fimMao'); } mj.style.top = (G.deitado ? 62 : G.lug[2][1] + G.ch * .5) + 'px';
   }
+  if (pergunta && pergunta.quando !== instante()) { clearTimeout(pergunta.t); pergunta = null; desenharResp(); }      // já jogou: a pergunta passou
   montarFalas(); montarParceiro(); pedidoDeFim(v, eu); $('aura').classList.toggle('on', minhaVez || (v.fase === 'corte' && v.cortador === eu));
   desenharCorte(v, eu); desenharResultado(v, nos);
 }
@@ -2128,7 +2133,7 @@ function montarParceiro() {
   const cj = conjunto(), qual = cj === 'q' ? 'q' : 'c', d = $('parc'); if (qual !== parc.cj) { parc.cj = qual; parc.marcas = 0; }
   const some = !['jogo', 'fimVaza', 'troca', 'espia'].includes(mesa.v.fase); if (some) { parc.aberto = false; parc.marcas = 0; }
   const boto = cj === 'c' && parceiroRobo(); const ch = [some, cj, boto, parc.aberto, parc.marcas].join(); if (d._ch === ch) return; d._ch = ch; d.hidden = some;
-  d.classList.toggle('aberto', parc.aberto); d.classList.toggle('chama', !!cj); $('vai').hidden = some || !boto; $('eai').hidden = !cj; $('eai').dataset.k = cj === 'c' ? 'ce' : 'qe';
+  d.classList.toggle('aberto', parc.aberto); d.classList.toggle('chama', !!cj); $('vai').hidden = some || !boto; $('eai').hidden = cj !== 'q';
   $('parcOp').innerHTML = OPCOES_FALA.map(([, c, q], i) => { const t = qual === 'q' ? q + '?' : c; return `<button data-a="marca" data-n="${1 << i}" aria-pressed="${!!(parc.marcas >> i & 1)}"${parc.aberto ? '' : ' tabindex="-1"'}>${t[0].toUpperCase() + t.slice(1)}</button>`; }).join('');
   const b = $('parcBt'); b.textContent = parc.aberto ? 'Mandar' : 'Parceiro'; b.setAttribute('aria-expanded', parc.aberto); b.classList.toggle('pronto', parc.aberto && !!parc.marcas && !!cj);
 }
@@ -2142,14 +2147,15 @@ function pedidoDeFim(v, eu) {
 }
 function falou(l, k, coch) {
   if (!mesa || !mesa.v || mesa.v.fase === 'lobby' || !G.placa) return; const f = FALAS[k], q = rel(l), b = $('b' + q), [x, y] = G.placa[q];
-  b.textContent = coch ? `cochicho: ${f.t.toLowerCase()}` : (f.e ? f.e + ' ' : '') + f.t; b.classList.toggle('p', k[0] === 'p'); b.classList.toggle('coch', !!coch); b.hidden = true; b.getBoundingClientRect(); b.hidden = false;
+  b.textContent = coch ? `cochicho: ${f.t.toLowerCase()}` : (f.e ? f.e + ' ' : '') + f.t; b.classList.toggle('p', /^p\d/.test(k)); b.classList.toggle('coch', !!coch); b.hidden = true; b.getBoundingClientRect(); b.hidden = false;
   Object.assign(b.style, { left: q === 1 ? 'auto' : (q === 3 ? 10 : x) + 'px', right: q === 1 ? '10px' : 'auto', top: y + (q === 2 ? 28 : q ? -30 : -24) + 'px' });
   clearTimeout(tmBalao[q]); tmBalao[q] = setTimeout(() => b.hidden = true, 3200); $('falado').textContent = `${nomeDe(l)}: ${f.t}`;
-  Som.toca(coch ? 'cochicho' : k[0] === 'p' ? 'provoca' : k === 'sim' || k[0] === 'b' && k.length === 2 ? 'sim' : ['nao', 'nada'].includes(k) ? 'nao2' : 'fala');
+  Som.toca(coch ? 'cochicho' : /^p\d/.test(k) ? 'provoca' : k === 'sim' || k[0] === 'b' && k.length === 2 ? 'sim' : ['nao', 'nada'].includes(k) ? 'nao2' : 'fala');
   Gestos.fala(k, q);
-  if (q === 2 && f.r) { clearTimeout(pergunta?.t); pergunta = { ops: f.r, t: setTimeout(() => { pergunta = null; desenharResp(); }, 12000) }; } else if (!q && !f.r && k[0] !== 'p') pergunta = null;
+  if (q === 2 && f.r) { clearTimeout(pergunta?.t); pergunta = { ops: f.r, quando: instante(), t: setTimeout(() => { pergunta = null; desenharResp(); }, 12000) }; } else if (!q && !f.r && !/^p\d/.test(k)) pergunta = null;
   desenharResp();
 }
+const instante = () => { const v = mesa.v; return [v.mao, v.rodada, (v.mesa || []).length].join(); };
 function desenharResp() {
   const r = $('resp'); r.hidden = !pergunta; if (!pergunta) return; r.style.top = G.maoY - G.ch / 2 - 48 + 'px';
   r.innerHTML = pergunta.ops.map(k => `<button class="b" data-a="falar" data-k="${k}">${FALAS[k].t}</button>`).join('');

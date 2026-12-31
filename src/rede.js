@@ -10,7 +10,7 @@ const FALAS = {
   p1: { t: 'Chora!', e: '😂' }, p3: { t: 'Só isso?', e: '🥱' }, p4: { t: 'Vai tomar capote!', e: '🧥' }, p7: { t: 'Cara de gato vem aí', e: '🐱' },
   b1: { t: 'Boa jogada!', e: '👏' }, b2: { t: 'Vamo pra cima!', e: '💪' }, b3: { t: 'É nossa!', e: '🙌' }, b4: { t: 'Foi mal!', e: '😅' }, b5: { t: 'Joga logo!', e: '⏰' },
   // na minha vez pergunto, na vez da dupla peço; as combinações das quatro opções são montadas logo abaixo
-  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] }, ce: { t: 'E aí?', r: ['corte', 'bisca', 'figura', 'lixo'] },
+  qe: { t: 'E aí?', r: ['corta', 'enche', 'ponto', 'deixa'] },
   sim: { t: 'Sim' }, nao: { t: 'Não' }, corte: { t: 'Corte' }, bisca: { t: 'Bisca' }, figura: { t: 'Pontinho' }, as: { t: 'Ás' }, sete: { t: 'Sete' }, lixo: { t: 'Lixo' }, nada: { t: 'Nenhum' },
   corta: { t: 'Corta' }, enche: { t: 'Enche' }, ponto: { t: 'Pontinho' }, deixa: { t: 'Deixa ir embora' }
 };
@@ -24,6 +24,8 @@ for (let n = 1; n < 16; n++) {
   FALAS['c' + n] = { t: pede[0].toUpperCase() + pede.slice(1), c: tipos };
   FALAS['q' + n] = { t: `Posso ${junta([...verbos, ...cartas])}?`, q: tipos, r: o.length > 1 ? (['corte', 'bisca', 'lixo'].every(t => tipos.includes(t)) ? tipos : [...tipos, 'nada']).map(t => RESPOSTA[t]) : ['sim', 'nao'] };
 }
+FALAS.c15.t = 'Pode jogar qualquer coisa'; FALAS.q15.t = 'Tô confuso, escolhe aí';
+const ATENDE = { corta: ['corte'], enche: ['bisca'], ponto: ['figura'], deixa: ['lixo'] };                  // minhas respostas ao "e aí?" do parceiro
 const VALE = { corte: ['corte'], bisca: ['bisca', 'figura'], figura: ['figura'], lixo: ['lixo', 'figura'] };   // o que conta como atender ao pedido
 // falas para o parceiro: podem virar cochicho
 const paraDupla = k => /^[qc][\de]/.test(k) || ['sim', 'nao', 'corte', 'bisca', 'figura', 'lixo', 'nada', 'corta', 'enche', 'ponto', 'deixa'].includes(k);
@@ -125,11 +127,12 @@ class Anfitriao {
   // robô cuja dupla é uma pessoa presente: espera o pedido dela antes de jogar
   esperaDupla(l) { return this.ehRobo(l) && !this.ehRobo((l + 2) % 4) && Motor.permitidas(this.S, l).length > 1; }
   diz(l, k, ms = 0) { setTimeout(() => { if (!this.parado && !this.pausado && this.S.maos && this.dizer) paraDupla(k) ? this.falarDupla(l, k) : this.dizer(l, k); }, ms); }
+  costuma() { return Math.random() < .7; }                 // com mais de um tipo de carta, o robô costuma perguntar "e aí?" para a pessoa da dupla
   escutam() { return crypto.getRandomValues(new Uint32Array(1))[0] % 10 < 6; }      // 6 em cada 10 vezes os rivais ouvem
   // fala para o parceiro: a mesa toda ouve ou só a dupla. Pergunta ou pedido cochichado tem resposta cochichada
   falarDupla(l, k, coch) {
-    const abre = !!(FALAS[k].r || FALAS[k].c), u = this.conversa; if (!abre && u && u.l === (l + 2) % 4 && u.coch && Relogio.agora() - u.em < 20000) coch = true;
-    coch ??= !this.escutam(); if (abre) this.conversa = { l, coch, em: Relogio.agora() };
+    const abre = !!(FALAS[k].r || FALAS[k].c), u = this.conversa, ch = this.S.chPrazo; if (u && u.l === (l + 2) % 4 && u.coch && Relogio.agora() - u.em < 20000 && (!abre || (FALAS[k].c && u.ch === ch))) coch = true;
+    coch ??= !this.escutam(); if (abre) this.conversa = { l, coch, ch, em: Relogio.agora() };
     coch ? this.cochichar(l, k) : this.dizer(l, k); return coch;
   }
   provocar(l, ms) {
@@ -180,18 +183,15 @@ class Anfitriao {
   ouviu(l, k) {
     const S = this.S, f = FALAS[k], p = (l + 2) % 4; if (!f || !S.maos || !S.lugares[l] || S.lugares[l].robo) return;
     if (k === 'b5' && S.fase === 'jogo' && S.vez === p && this.ehRobo(p)) return this.jogarLogo(300);
-    if (k[0] === 'p') {
+    if (/^p\d/.test(k)) {
       const r = [(l + 1) % 4, (l + 3) % 4].filter(x => this.ehRobo(x)); if (r.length && Math.random() < .5) this.provocar(r[Math.random() * r.length | 0], 1200); return;
     }
     if (S.fase !== 'jogo' || !this.ehRobo(p)) return;
-    const dele = S.vez === p;
-    if (f.c && dele) {                                                      // pediu: o parceiro obedece, se tiver
-      const cartas = [...new Set(f.c.flatMap(t => Motor.doTipo(S, p, t)))];
+    const dele = S.vez === p, tipos = f.c || (this.perguntou === S.chPrazo && ATENDE[k]);
+    if (tipos && dele) {                                                      // pediu: o parceiro obedece, se tiver
+      const cartas = tipos.length > 3 ? [] : [...new Set(tipos.flatMap(t => Motor.doTipo(S, p, t)))];      // "qualquer coisa": ele escolhe
       if (cartas.length) this.ordem = { ch: S.chPrazo, cartas };
-      this.pediram = { ch: S.chPrazo, tipos: f.c, coch: !!this.conversa?.coch }; this.jogarLogo(1300);
-    } else if (k === 'ce' && dele) {
-      const ch = S.chPrazo; this.jogarLogo(2600);
-      Cabeca.pede('joga', S, p, null, true).then(c => { if (this.S.chPrazo !== ch || this.parado) return; this.ordem = { ch, cartas: [c] }; this.diz(p, Motor.tipo(S, c), 450); });
+      this.pediram = { ch: S.chPrazo, tipos, coch: !!this.conversa?.coch }; this.jogarLogo(1300);
     }
     else if (k === 'qe' && S.vez === l) { const ch = S.chPrazo; Cabeca.pede('conselho', S, p).then(q => { if (this.S.chPrazo === ch) this.diz(p, MANDA[q], 550); }); }
     else if (f.q && S.vez === l) { const ch = S.chPrazo; this.responder(p, f.q).then(r => { if (this.S.chPrazo === ch) this.diz(p, r, 550); }); }
@@ -202,7 +202,8 @@ class Anfitriao {
     return t === 'corte' ? bisca : t === 'lixo' ? !corte && !bisca : corte;
   }
   async responder(p, q) {
-    const S = this.S, jogou = S.mesa.some(j => j.l === p); let ok = q.filter(t => this.quer(p, t));
+    const S = this.S, jogou = S.mesa.some(j => j.l === p); if (q.length > 3) return RESPOSTA[await Cabeca.pede('conselho', S, p)];      // "escolhe aí"
+    let ok = q.filter(t => this.quer(p, t));
     if (jogou || ok.length > 1) { const c = await Cabeca.pede('conselho', S, p); if (jogou) ok = q.filter(t => VALE[c].includes(t)); else if (ok.includes(c)) ok = [c]; }   // já jogou nesta rodada: opina pela mesa
     return q.length === 1 ? (ok.length ? 'sim' : 'nao') : RESPOSTA[ok[0] || 'nada'];
   }
@@ -258,7 +259,10 @@ class Anfitriao {
     if (aqui) extra = 0;
     else if (ultima) espera = 800;
     else if (j && S.fase === 'jogo') {
-      if (S.fim && S.dura === ESPERA_DUPLA) { espera = Math.max(100, S.fim - Relogio.agora()); extra = 0; }
+      if (S.fim && S.dura === ESPERA_DUPLA) {
+        const ch = S.chPrazo, p = vezDe; if (this.vista !== ch) { this.vista = ch; if (j.robo && this.costuma() && new Set(Motor.permitidas(S, p).map(c => Motor.tipo(S, c))).size > 1) { this.perguntou = ch; setTimeout(() => { if (this.S === S && S.chPrazo === ch && !this.ordem && !this.pediram && this.pensando !== ch) this.diz(p, 'qe'); }, extra + 700); } }
+        espera = Math.max(100, S.fim - Relogio.agora()); extra = 0;
+      }
       else if (j.robo && this.ehRobo((vezDe + 2) % 4) && Motor.permitidas(S, vezDe).length > 1) {
         if (this.papoCh !== S.chPrazo) {
           const ch = this.papoCh = S.chPrazo, desde = Relogio.agora() + extra; this.papoAte = 0;

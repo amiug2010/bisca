@@ -9,6 +9,11 @@ await a.click('[data-a=login]');await ate(()=>pf('ana')?.v===1,6000,'perfil sem 
 const velho=await a.evaluate(()=>{window.F0=Conta.fazer;Conta.fazer=async u=>u.op==='perfil'?false:F0.call(Conta,u);return 1});await a.click('[data-a=treino]');await a.click('[data-a=comecar]');await dorme(400);await joga(a,true);await dorme(2500);A.equal(pf('ana').v,1);A.equal(await a.evaluate(()=>Perfil.dados.v),2);
 await a.reload();await ate(()=>pf('ana')?.v===2,6000,'a fila subiu ao recarregar');await dorme(300);A.equal(await a.evaluate(()=>Perfil.dados.v),2);console.log('fila guardada e enviada depois');
 await a.evaluate(()=>{Loja.guardar('estilo','gatos')});await a.reload();await dorme(700);A.equal(await a.evaluate(()=>Loja.estilo),'gatos');
+// conta de teste: tudo liberado, sem mexer no perfil; tirou a marca, volta ao normal
+A.equal(await a.evaluate(()=>Conta.fazer({teste:true})),false);A.equal(await a.evaluate(()=>Conta.tem('b_brasa')),false);srv.poe('contas/ana/teste',true);await a.reload();await dorme(900);
+A.deepEqual(await a.evaluate(()=>[Object.keys(Baralhos.E).every(k=>Conta.tem('b_'+k)),Object.keys(Baralhos.V).every(k=>Conta.tem('v_'+k)),Object.keys(FUNDOS).every(k=>Conta.tem('f_'+k)),Perfil.tem('dragoes'),Conta.moedas]),[true,true,true,false,conta('ana').moedas]);
+await a.click('[data-a=visual]');await dorme(500);A.equal(await a.locator('#janela .preco').count(),0);A.equal(await a.locator('#janela [data-a=verso]').count(),24);await a.click('[data-a=estilo][data-k=dragoes]');await dorme(300);A.equal(await a.evaluate(()=>Loja.estilo),'dragoes');await foto(a,4);await a.click('#janela .x');
+srv.poe('contas/ana/teste',null);await a.reload();await dorme(900);A.deepEqual(await a.evaluate(()=>[Loja.estilo,Conta.tem('b_brasa')]),['classico',false]);console.log('conta de teste ok');
 // revanche online
 await a.click('[data-a=criar]');await a.waitForSelector('.cod b');const cod=await a.textContent('.cod b');const b=await novo('Bia','?mesa='+cod);await b.click('[data-a=login]');await b.waitForSelector('[data-a=entrar]');await b.click('[data-a=entrar]');await b.waitForSelector('.cod b');await a.click('[data-a=comecar]');await dorme(800);
 const dupla=p=>p.evaluate(()=>nomeDe((meuLugar()+2)%4)),lug=p=>p.evaluate(()=>meuLugar());console.log('lugares',await lug(a),await lug(b),'dupla da Ana:',await dupla(a));const viu=new Set([await dupla(a)]);

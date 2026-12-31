@@ -8,7 +8,8 @@ const Conta = {
   get dados() { return this.d || this.guardada; },
   get moedas() { return this.dados ? this.dados.moedas : 0; },
   // o verso já vem com o baralho; comprado antes, avulso, ele é descontado do preço do baralho
-  tem(id) { if (conquistaDe(id)) return Perfil.tem(id.slice(2)); const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
+  // teste: marca posta à mão no painel do Firebase (contas/UID/teste = true); as regras não deixam o jogo escrever nela
+  tem(id) { if (this.logado && this.dados?.teste === true) return true; if (conquistaDe(id)) return Perfil.tem(id.slice(2)); const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
   desconto(id) { return id[0] === 'b' && this.logado && this.dados?.itens?.['v_' + id.slice(2)] ? PRECOS['v_' + id.slice(2)] : 0; },
   custo(id) { return PRECOS[id] - this.desconto(id); },
   agora() { return Date.now() + this.dif; },
@@ -40,7 +41,7 @@ const Conta = {
     if (!Loja.nome && u.displayName) Loja.guardar('nome', u.displayName.split(' ')[0].slice(0, 14));
     this.parar = Fire.D.onValue(this.r(), s => {
       const v = s.val(); if (!v) { if (!this.criando) { this.criando = true; this.fazer({ op: 'criar', moedas: MOEDAS.inicio, dia: Fire.D.serverTimestamp() }).then(ok => { this.criando = false; if (!ok) this.falha = true, this.aoMudar(); }); } return; }
-      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); } this.receber(); this.aoMudar();
+      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null, teste: v.teste || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); } this.receber(); this.aoMudar();
     }, e => { console.warn('conta', e.message); this.falha = true; this.aoMudar(); });
     this.aoMudar();
   },

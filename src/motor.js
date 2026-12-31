@@ -23,7 +23,7 @@ const Motor = (() => {
     return b;
   }
   function novaPartida(opcoes, rnd = sorteio) {
-    const S = { v: 1, seq: 0, op: { ...OPCOES, ...opcoes }, placar: [0, 0], carteador: rnd(4), mao: 0, fx: { id: 0, l: [] }, acumula: 0, est: { p: [0, 0, 0, 0], b: [0, 0, 0, 0], m: null } };
+    const S = { v: 1, seq: 0, op: { ...OPCOES, ...opcoes }, placar: [0, 0], carteador: rnd(4), mao: 0, fx: { id: 0, l: [] }, acumula: 0, soma: [0, 0], est: { p: [0, 0, 0, 0], b: [0, 0, 0, 0], m: null } };
     novaMao(S, rnd);
     return S;
   }
@@ -132,6 +132,7 @@ const Motor = (() => {
         lance(S, fx[0].k, l, c, 200 + (fundo ? 100 : 0) + (copas ? 50 : 0));
         marcar(S, dupla(l), (fundo ? 2 : 1) * (copas ? 2 : 1), fundo ? 'Relé de fundo' : 'Relé');
       } else if (tr && !ehTrunfo(S, antes.c)) fx.push({ k: alto(c) ? 'cortarAlto' : 'cortar', l, c });
+      else if (val(c) === 'A' && S.mesa.some(j => j.c === '7' + np(c))) fx.push({ k: 'encarteSete', l, c });      // ás em cima do 7 do mesmo naipe: 21 pontos numa tacada
       else fx.push({ k: alto(c) ? 'encarte' : 'encartar', l, c });
     }
     if (!fx.length) fx.push({ k: 'carta', l });
@@ -141,11 +142,13 @@ const Motor = (() => {
     verMaiores(S); efeitos(S, fx);
     return true;
   }
+  // pontos das cartas somados na partida inteira: é o desempate de quem termina antes da hora
+  function somar(S, d, n) { if (S.sim) return; if (S.soma) S.soma[d] += n; else S.soma = [...S.pontos]; }      // partida guardada antes disto existir: conta daqui
   // para o resumo da partida: guarda o lance de maior nota
   function lance(S, k, l, c, nota) { if (S.sim || !S.est) return; const p = S.mesa.reduce((s, j) => s + pts(j.c), 0); nota += p; if (!S.est.m || nota > S.est.m.nota) S.est.m = { k, l, c, nota, pts: p, t: S.trunfo, mesa: S.mesa.map(j => ({ ...j })) }; }
   function anotarRodada(S, g) {
     if (S.sim || !S.est) return; for (const j of S.mesa) { S.est.p[g.l] += pts(j.c); if (dupla(j.l) !== dupla(g.l) && alto(j.c)) S.est.b[j.l]++; }
-    const abriu = S.mesa[0], corte = ehTrunfo(S, g.c) && !ehTrunfo(S, abriu.c); if (g !== abriu && !S.mesa.some(j => j.c === '7' + S.trunfo && g.c === 'A' + S.trunfo && dupla(j.l) !== dupla(g.l))) lance(S, corte ? 'corte' : 'encarte', g.l, g.c, corte ? 20 : 0);
+    const abriu = S.mesa[0], corte = ehTrunfo(S, g.c) && !ehTrunfo(S, abriu.c); if (g !== abriu && !S.mesa.some(j => j.c === '7' + S.trunfo && g.c === 'A' + S.trunfo && dupla(j.l) !== dupla(g.l))) { const as7 = !corte && val(g.c) === 'A' && S.mesa.some(j => j.c === '7' + np(g.c)); lance(S, corte ? 'corte' : as7 ? 'encarteSete' : 'encarte', g.l, g.c, corte ? 20 : as7 ? 30 : 0); }
   }
   function trocarDois(S, l) {
     if (!podeTrocar(S, l)) return false;
@@ -164,7 +167,7 @@ const Motor = (() => {
     if (S.fase !== 'fimVaza') return false;
     const g = vencendo(S), d = dupla(g.l), fx = [{ k: 'recolhe', l: g.l }];
     S.pontos[d] += S.mesa.reduce((s, j) => s + pts(j.c), 0);
-    S.vazas[d]++; anotarRodada(S, g);
+    somar(S, d, S.mesa.reduce((s, j) => s + pts(j.c), 0)); S.vazas[d]++; anotarRodada(S, g);
     const abriu = S.mesa[0];
     if (S.rodada === 0 && abriu.c === '7' + S.trunfo && g.l === abriu.l) {
       marcar(S, dupla(abriu.l), S.trunfo === 'c' ? 2 : 1, 'Rodou o sete');
@@ -202,7 +205,7 @@ const Motor = (() => {
   function revelar(S, l) {
     if (S.fase !== 'jogo' || !S.maiores || dupla(l) !== S.maiores.d) return false;
     const d = S.maiores.d, valor = [...S.maos.flat(), ...S.mesa.map(j => j.c)].reduce((s, c) => s + pts(c), 0);
-    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela'; S.vez = null;
+    S.pontos[d] += valor; somar(S, d, valor); S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela'; S.vez = null;
     efeitos(S, [{ k: 'revelou', l, d }]); return true;
   }
   function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; S.mesa = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
@@ -226,20 +229,20 @@ const Motor = (() => {
     fechou(S, fx);
   }
 
-  // fim combinado, com a partida do jeito que está: placar, depois cortes na mão, depois perde quem pediu
+  // fim combinado, com a partida do jeito que está: placar, depois pontos das cartas na partida toda, depois perde quem pediu
   function terminar(S, l) {
     if (['lobby', 'fimPartida'].includes(S.fase) || !S.maos) return false;
-    const cortes = [0, 1].map(d => S.maos.reduce((n, m, i) => n + (dupla(i) === d ? m.filter(c => ehTrunfo(S, c)).length : 0), 0)), [a, b] = S.placar;
-    const por = a !== b ? 'placar' : cortes[0] !== cortes[1] ? 'cortes' : 'pedido', d = por === 'placar' ? +(b > a) : por === 'cortes' ? +(cortes[1] > cortes[0]) : 1 - dupla(l);
-    Object.assign(S, { fase: 'fimPartida', vez: null, campeao: d, gato: false, extras: [], acordo: { l, por, cortes }, maos: [[], [], [], []], mesa: [], monte: [], vira: null, maiores: null, pedido: null });
+    const soma = [...(S.soma || S.pontos)], [a, b] = S.placar;
+    const por = a !== b ? 'placar' : soma[0] !== soma[1] ? 'pontos' : 'pedido', d = por === 'placar' ? +(b > a) : por === 'pontos' ? +(soma[1] > soma[0]) : 1 - dupla(l);
+    Object.assign(S, { fase: 'fimPartida', vez: null, campeao: d, gato: false, extras: [], acordo: { l, por, soma }, maos: [[], [], [], []], mesa: [], monte: [], vira: null, maiores: null, pedido: null });
     efeitos(S, [{ k: 'campeao', d }]); return true;
   }
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
   function visao(S) {
-    const { monte, maos, pontos, avisos, maiores, ...r } = S;
+    const { monte, maos, pontos, avisos, maiores, soma, est, ...r } = S;      // soma e est só aparecem no fim da partida
     const acabou = S.fase === 'fimMao' || S.fase === 'fimPartida';
-    return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null };
+    return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null, ...(S.fase === 'fimPartida' ? { est } : {}) };
   }
 
   // ----- robô -----

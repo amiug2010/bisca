@@ -1,7 +1,7 @@
 // ===== RESUMO DA PARTIDA E CÂMERA LENTA =====
 // v.est vem do motor: p = pontos que cada um levou, b = biscas (7 e ás) que cada um entregou aos rivais, m = o melhor lance
 const maiorDe = a => { const n = Math.max(...a); return n ? { n, l: a.map((x, i) => x === n ? i : -1).filter(i => i >= 0) } : null; };
-const LANCE = k => /FundoCopas$/.test(k) ? 'Relé de fundo de copas' : /Fundo/.test(k) ? 'Relé de fundo' : /Copas/.test(k) ? 'Relé de copas' : k === 'rele' ? 'Relé' : k === 'corte' ? 'Corte' : 'Encarte';
+const LANCE = k => /FundoCopas$/.test(k) ? 'Relé de fundo de copas' : /Fundo/.test(k) ? 'Relé de fundo' : /Copas/.test(k) ? 'Relé de copas' : k === 'rele' ? 'Relé' : k === 'encarteSete' ? 'Ás no sete' : k === 'corte' ? 'Corte' : 'Encarte';
 const dadosResumo = v => { const n = l => v.lugares[l].nome, e = v.est; return { pts: maiorDe(e.p), ent: maiorDe(e.b), m: e.m, nomes: l => l.map(n).join(' e ') }; };
 let imagemPronta = null;
 Object.assign(JANELAS, {
@@ -23,14 +23,14 @@ const Cinema = {
       setTimeout(() => { if (!viva()) return; const d = document.createElement('div'); d.className = 'cc'; d.style.cssText = `width:${w}px;z-index:${este ? 9 : 2 + i}`; d.innerHTML = carta(j.c); p.append(d); const fim = em(meio[0] + dx, meio[1] + dy, r, 1);
         if (!este || calmo) { d.animate([{ transform: em(x, y, q * 90, .5), opacity: 0 }, { transform: fim, opacity: 1 }], { duration: dura, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'both' }); Som.toca('carta'); }
         else { p.classList.add('escuro'); Som.toca('coracao'); setTimeout(() => viva() && Som.toca('coracao'), 900); d.animate([{ transform: em(x, y, q * 90, .5), opacity: 0 }, { transform: em(x + (meio[0] - x) * .35, y + (meio[1] - y) * .35, q * 40, 1.500), opacity: 1, offset: .3 }, { transform: em(meio[0], meio[1] - 6, r * 2 - 5, 2), opacity: 1, offset: .82, easing: 'cubic-bezier(.9,0,1,.5)' }, { transform: fim, opacity: 1 }], { duration: dura, fill: 'both' }); }
-        if (este) { d.classList.add('ganhou1'); setTimeout(() => { if (!viva()) return; p.classList.remove('escuro'); const b = p.getBoundingClientRect(), X = b.left + meio[0], Y = b.top + meio[1], T = p.querySelector('.titulo'); Som.toca(/^rele/.test(m.k) ? 'rele' : m.k === 'corte' ? 'cortarAlto' : 'encarte'); Efeitos.tremer(18, 500); Efeitos.onda(X, Y, 200, '#ffffffcc', 0, 20); Efeitos.onda(X, Y, 130, '#ffd24a', .08, 12); for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, f = 200 + Math.random() * 420; Efeitos.solta({ tipo: 'faisca', x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f, g: 420, atrito: .96, s: 3, vida: .9, cor: k % 2 ? '#ffd24a' : '#fff' }); }
+        if (este) { d.classList.add('ganhou1'); setTimeout(() => { if (!viva()) return; p.classList.remove('escuro'); const b = p.getBoundingClientRect(), X = b.left + meio[0], Y = b.top + meio[1], T = p.querySelector('.titulo'); Som.toca(/^rele/.test(m.k) ? 'rele' : m.k === 'corte' ? 'cortarAlto' : m.k); Efeitos.tremer(18, 500); Efeitos.onda(X, Y, 200, '#ffffffcc', 0, 20); Efeitos.onda(X, Y, 130, '#ffd24a', .08, 12); for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, f = 200 + Math.random() * 420; Efeitos.solta({ tipo: 'faisca', x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f, g: 420, atrito: .96, s: 3, vida: .9, cor: k % 2 ? '#ffd24a' : '#fff' }); }
           T.hidden = false; T.textContent = `${LANCE(m.k)}!`; if (!calmo) T.animate([{ scale: 2.4, opacity: 0 }, { scale: .94, opacity: 1, offset: .6 }, { scale: 1 }], { duration: 380 }); }, dura); }
       }, ini); });
   },
 };
 Object.assign(ACOES, {
   resumo: () => abrir('resumo'),
-  replay(b) { const v = mesa.v; if (b.dataset.k === 'melhor') Cinema.m = v.est.m; else { const u = v.ultima, t = u.cartas.find(j => j.l === u.l), s = u.cartas.find(j => j.c === '7' + v.trunfo); Cinema.m = { mesa: u.cartas, l: u.l, c: t.c, k: t.c === 'A' + v.trunfo && s && s.l % 2 !== t.l % 2 ? 'rele' : t.c[1] === v.trunfo && u.cartas[0].c[1] !== v.trunfo ? 'corte' : 'encarte' }; } const de = janela; abrir('replay', de); requestAnimationFrame(() => Cinema.passar()); },
+  replay(b) { const v = mesa.v; if (b.dataset.k === 'melhor') Cinema.m = v.est.m; else { const u = v.ultima, t = u.cartas.find(j => j.l === u.l), s = u.cartas.find(j => j.c === '7' + v.trunfo); Cinema.m = { mesa: u.cartas, l: u.l, c: t.c, k: t.c === 'A' + v.trunfo && s && s.l % 2 !== t.l % 2 ? 'rele' : t.c[1] === v.trunfo && u.cartas[0].c[1] !== v.trunfo ? 'corte' : t.c[0] === 'A' && u.cartas.some(j => j.c === '7' + t.c[1]) ? 'encarteSete' : 'encarte' }; } const de = janela; abrir('replay', de); requestAnimationFrame(() => Cinema.passar()); },
   denovo: () => Cinema.passar(),
   async mandarresumo(b) {
     b.disabled = true; const x = await imagemPronta; if (b.isConnected) b.disabled = false; if (!x) return aviso('Não deu para montar a imagem aqui.'); const f = new File([x], 'bisca-resumo.png', { type: 'image/png' });

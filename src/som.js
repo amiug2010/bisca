@@ -70,6 +70,7 @@ const Som = (() => {
     cortar: t => espada(t, .25),
     cortarAlto: t => { espada(t, .5); espada(t + .09, .3); batidaMesa(t + .06); },
     encarte: t => { batidaMesa(t); nota(t + .06, 392, .18, .2, 'square', 392, 1800); nota(t + .16, 523, .18, .2, 'square', 523, 1800); nota(t + .26, 784, .45, .22, 'square', 784, 2200); },
+    encarteSete: t => { batidaMesa(t); grave(t + .06, .85, .5); [392, 523, 659, 784].forEach((f, i) => nota(t + .1 + i * .08, f, .18, .2, 'square', f, 2000)); metal(t + .46, [392, 523, 659], .75, .1); },
     rele: t => { espada(t, .4); grave(t + .12, .9); metal(t + .2, [294, 370, 440], .22, .1); metal(t + .45, [392, 494, 587], .8, .12); },
     releFundo: t => { nota(t, 60, .5, .5, 'sawtooth', 240, 500); grave(t + .5, 1, .8); espada(t + .5, .5); metal(t + .55, [262, 330, 392], .2, .11); metal(t + .77, [330, 415, 494], .2, .11); metal(t + 1, [392, 494, 587, 784], 1.1, .11); },
     releCopas: t => { coracao(t); coracao(t + .5); grave(t + 1, 1, .9); [523, 659, 784, 1047, 1319].forEach((f, i) => nota(t + 1.05 + i * .09, f, .7, .2)); metal(t + 1.1, [262, 392, 523, 659], 1.4, .09); },

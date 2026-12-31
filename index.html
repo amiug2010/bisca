@@ -185,6 +185,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 .guia{position:absolute;z-index:17;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 16px));background:var(--painel);border-radius:16px;padding:11px 14px 4px;box-shadow:0 0 0 2.5px var(--botao),var(--sombra);font-size:16px;line-height:1.35}.guia .b{min-height:44px;padding:6px 14px;margin-top:9px;width:100%}.guia .passo{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--fraco)}.guia .passo .lk{min-height:34px;padding:4px 0 4px 14px;font-size:14px}
 .k.alvo .c{animation:troca 1s infinite alternate}.semfx .k.alvo .c{animation:none;box-shadow:0 0 0 4px #ffd24a}.paisagem .guia{left:10px;transform:none;width:min(330px,34vw)}
 .guia .ops{color:var(--rosa)}
+.n35{--f:clamp(37px,10.200vw,59px);color:#ffd24a}
 
 </style>
 </head>
@@ -245,7 +246,7 @@ const Motor = (() => {
     return b;
   }
   function novaPartida(opcoes, rnd = sorteio) {
-    const S = { v: 1, seq: 0, op: { ...OPCOES, ...opcoes }, placar: [0, 0], carteador: rnd(4), mao: 0, fx: { id: 0, l: [] }, acumula: 0, est: { p: [0, 0, 0, 0], b: [0, 0, 0, 0], m: null } };
+    const S = { v: 1, seq: 0, op: { ...OPCOES, ...opcoes }, placar: [0, 0], carteador: rnd(4), mao: 0, fx: { id: 0, l: [] }, acumula: 0, soma: [0, 0], est: { p: [0, 0, 0, 0], b: [0, 0, 0, 0], m: null } };
     novaMao(S, rnd);
     return S;
   }
@@ -354,6 +355,7 @@ const Motor = (() => {
         lance(S, fx[0].k, l, c, 200 + (fundo ? 100 : 0) + (copas ? 50 : 0));
         marcar(S, dupla(l), (fundo ? 2 : 1) * (copas ? 2 : 1), fundo ? 'Relé de fundo' : 'Relé');
       } else if (tr && !ehTrunfo(S, antes.c)) fx.push({ k: alto(c) ? 'cortarAlto' : 'cortar', l, c });
+      else if (val(c) === 'A' && S.mesa.some(j => j.c === '7' + np(c))) fx.push({ k: 'encarteSete', l, c });      // ás em cima do 7 do mesmo naipe: 21 pontos numa tacada
       else fx.push({ k: alto(c) ? 'encarte' : 'encartar', l, c });
     }
     if (!fx.length) fx.push({ k: 'carta', l });
@@ -363,11 +365,13 @@ const Motor = (() => {
     verMaiores(S); efeitos(S, fx);
     return true;
   }
+  // pontos das cartas somados na partida inteira: é o desempate de quem termina antes da hora
+  function somar(S, d, n) { if (S.sim) return; if (S.soma) S.soma[d] += n; else S.soma = [...S.pontos]; }      // partida guardada antes disto existir: conta daqui
   // para o resumo da partida: guarda o lance de maior nota
   function lance(S, k, l, c, nota) { if (S.sim || !S.est) return; const p = S.mesa.reduce((s, j) => s + pts(j.c), 0); nota += p; if (!S.est.m || nota > S.est.m.nota) S.est.m = { k, l, c, nota, pts: p, t: S.trunfo, mesa: S.mesa.map(j => ({ ...j })) }; }
   function anotarRodada(S, g) {
     if (S.sim || !S.est) return; for (const j of S.mesa) { S.est.p[g.l] += pts(j.c); if (dupla(j.l) !== dupla(g.l) && alto(j.c)) S.est.b[j.l]++; }
-    const abriu = S.mesa[0], corte = ehTrunfo(S, g.c) && !ehTrunfo(S, abriu.c); if (g !== abriu && !S.mesa.some(j => j.c === '7' + S.trunfo && g.c === 'A' + S.trunfo && dupla(j.l) !== dupla(g.l))) lance(S, corte ? 'corte' : 'encarte', g.l, g.c, corte ? 20 : 0);
+    const abriu = S.mesa[0], corte = ehTrunfo(S, g.c) && !ehTrunfo(S, abriu.c); if (g !== abriu && !S.mesa.some(j => j.c === '7' + S.trunfo && g.c === 'A' + S.trunfo && dupla(j.l) !== dupla(g.l))) { const as7 = !corte && val(g.c) === 'A' && S.mesa.some(j => j.c === '7' + np(g.c)); lance(S, corte ? 'corte' : as7 ? 'encarteSete' : 'encarte', g.l, g.c, corte ? 20 : as7 ? 30 : 0); }
   }
   function trocarDois(S, l) {
     if (!podeTrocar(S, l)) return false;
@@ -386,7 +390,7 @@ const Motor = (() => {
     if (S.fase !== 'fimVaza') return false;
     const g = vencendo(S), d = dupla(g.l), fx = [{ k: 'recolhe', l: g.l }];
     S.pontos[d] += S.mesa.reduce((s, j) => s + pts(j.c), 0);
-    S.vazas[d]++; anotarRodada(S, g);
+    somar(S, d, S.mesa.reduce((s, j) => s + pts(j.c), 0)); S.vazas[d]++; anotarRodada(S, g);
     const abriu = S.mesa[0];
     if (S.rodada === 0 && abriu.c === '7' + S.trunfo && g.l === abriu.l) {
       marcar(S, dupla(abriu.l), S.trunfo === 'c' ? 2 : 1, 'Rodou o sete');
@@ -424,7 +428,7 @@ const Motor = (() => {
   function revelar(S, l) {
     if (S.fase !== 'jogo' || !S.maiores || dupla(l) !== S.maiores.d) return false;
     const d = S.maiores.d, valor = [...S.maos.flat(), ...S.mesa.map(j => j.c)].reduce((s, c) => s + pts(c), 0);
-    S.pontos[d] += valor; S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela'; S.vez = null;
+    S.pontos[d] += valor; somar(S, d, valor); S.revela = { d, l, valor, maos: S.maos }; S.maos = [[], [], [], []]; S.maiores = null; S.fase = 'revela'; S.vez = null;
     efeitos(S, [{ k: 'revelou', l, d }]); return true;
   }
   function fecharRevela(S) { if (S.fase !== 'revela') return false; const fx = []; S.mesa = []; fimDaMao(S, fx); efeitos(S, fx); return true; }
@@ -448,20 +452,20 @@ const Motor = (() => {
     fechou(S, fx);
   }
 
-  // fim combinado, com a partida do jeito que está: placar, depois cortes na mão, depois perde quem pediu
+  // fim combinado, com a partida do jeito que está: placar, depois pontos das cartas na partida toda, depois perde quem pediu
   function terminar(S, l) {
     if (['lobby', 'fimPartida'].includes(S.fase) || !S.maos) return false;
-    const cortes = [0, 1].map(d => S.maos.reduce((n, m, i) => n + (dupla(i) === d ? m.filter(c => ehTrunfo(S, c)).length : 0), 0)), [a, b] = S.placar;
-    const por = a !== b ? 'placar' : cortes[0] !== cortes[1] ? 'cortes' : 'pedido', d = por === 'placar' ? +(b > a) : por === 'cortes' ? +(cortes[1] > cortes[0]) : 1 - dupla(l);
-    Object.assign(S, { fase: 'fimPartida', vez: null, campeao: d, gato: false, extras: [], acordo: { l, por, cortes }, maos: [[], [], [], []], mesa: [], monte: [], vira: null, maiores: null, pedido: null });
+    const soma = [...(S.soma || S.pontos)], [a, b] = S.placar;
+    const por = a !== b ? 'placar' : soma[0] !== soma[1] ? 'pontos' : 'pedido', d = por === 'placar' ? +(b > a) : por === 'pontos' ? +(soma[1] > soma[0]) : 1 - dupla(l);
+    Object.assign(S, { fase: 'fimPartida', vez: null, campeao: d, gato: false, extras: [], acordo: { l, por, soma }, maos: [[], [], [], []], mesa: [], monte: [], vira: null, maiores: null, pedido: null });
     efeitos(S, [{ k: 'campeao', d }]); return true;
   }
 
   // O que cada lugar pode ver (sem monte nem mãos alheias)
   function visao(S) {
-    const { monte, maos, pontos, avisos, maiores, ...r } = S;
+    const { monte, maos, pontos, avisos, maiores, soma, est, ...r } = S;      // soma e est só aparecem no fim da partida
     const acabou = S.fase === 'fimMao' || S.fase === 'fimPartida';
-    return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null };
+    return { ...r, nMonte: monte.length, nMaos: maos.map(m => m.length), pontos: acabou ? pontos : null, ...(S.fase === 'fimPartida' ? { est } : {}) };
   }
 
   // ----- robô -----
@@ -987,7 +991,7 @@ const Baralhos = (() => {
 const ESPERA_DUPLA = 10000;                              // robô esperando o pedido do parceiro
 const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, thamires: 3000, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, encarteSete: 2000, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, thamires: 3000, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
@@ -1131,7 +1135,7 @@ class Anfitriao {
   jogadaca(f) {
     const S = this.S; if (/^rele/.test(f.k) || f.k === 'gato' || f.k === 'capote') return 3; if (f.k === 'rodou') return 2;
     if (f.l == null || !f.c || !S.mesa) return 0; const deles = S.mesa.filter(j => j.l % 2 !== f.l % 2);
-    if (f.k === 'encarte' && f.c[0] === 'A' && deles.some(j => j.c === '7' + f.c[1])) return 3;          // ás em cima do 7
+    if (f.k === 'encarteSete' && deles.some(j => j.c === '7' + f.c[1])) return 3;          // ás em cima do 7
     return /^cortar/.test(f.k) && deles.some(j => Motor.alto(j.c)) ? 2 : 0;                                // cortou uma bisca deles
   }
   // os robôs da dupla ficam uns segundos zoando os rivais
@@ -1279,7 +1283,7 @@ class Anfitriao {
     if (novoFx && S.maos && S.fx.l.some(f => f.k === 'cartas' || f.k === 'recolhe')) this.avisarNovas(TEMPO_FX.cartas);
     if (novoFx) for (const f of S.fx.l) {              // robô elogia a dupla
       const p = f.l != null ? (f.l + 2) % 4 : -1;
-      if (p >= 0 && this.ehRobo(p) && (/^rele|rodou|cortarAlto/.test(f.k) || (f.k === 'encarte' && Math.random() < .5)) && Math.random() < .35) this.diz(p, Math.random() < .75 ? 'b1' : 'b2', (TEMPO_FX[f.k] || 0) + 500);
+      if (p >= 0 && this.ehRobo(p) && (/^rele|rodou|cortarAlto|encarteSete/.test(f.k) || (f.k === 'encarte' && Math.random() < .5)) && Math.random() < .35) this.diz(p, Math.random() < .75 ? 'b1' : 'b2', (TEMPO_FX[f.k] || 0) + 500);
     }
     if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ cortarAlto: .18, encarte: .15 }[f.k] || 0) && !this.jogadaca(f)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
     if (novoFx) for (const f of S.fx.l) { const n = this.jogadaca(f); if (n) { this.zoar(f, n, extra + 200); break; } }
@@ -1846,6 +1850,7 @@ const Som = (() => {
     cortar: t => espada(t, .25),
     cortarAlto: t => { espada(t, .5); espada(t + .09, .3); batidaMesa(t + .06); },
     encarte: t => { batidaMesa(t); nota(t + .06, 392, .18, .2, 'square', 392, 1800); nota(t + .16, 523, .18, .2, 'square', 523, 1800); nota(t + .26, 784, .45, .22, 'square', 784, 2200); },
+    encarteSete: t => { batidaMesa(t); grave(t + .06, .85, .5); [392, 523, 659, 784].forEach((f, i) => nota(t + .1 + i * .08, f, .18, .2, 'square', f, 2000)); metal(t + .46, [392, 523, 659], .75, .1); },
     rele: t => { espada(t, .4); grave(t + .12, .9); metal(t + .2, [294, 370, 440], .22, .1); metal(t + .45, [392, 494, 587], .8, .12); },
     releFundo: t => { nota(t, 60, .5, .5, 'sawtooth', 240, 500); grave(t + .5, 1, .8); espada(t + .5, .5); metal(t + .55, [262, 330, 392], .2, .11); metal(t + .77, [330, 415, 494], .2, .11); metal(t + 1, [392, 494, 587, 784], 1.1, .11); },
     releCopas: t => { coracao(t); coracao(t + .5); grave(t + 1, 1, .9); [523, 659, 784, 1047, 1319].forEach((f, i) => nota(t + 1.05 + i * .09, f, .7, .2)); metal(t + 1.1, [262, 392, 523, 659], 1.4, .09); },
@@ -2046,6 +2051,9 @@ const Efeitos = (() => {
     cortar: [250, (x, y) => { solta({ tipo: 'risco', x, y, r: -.7, raio: 85, l: 10, cor: '#fff', vida: .32 }); faiscas(x, y, 14, 330, ['#fff', '#bfe0ff']); poeira(x, y, 5, 130); tremer(5, 220); }],
     cortarAlto: [700, (x, y, t) => { solta({ tipo: 'risco', x, y, r: -.75, raio: 150, l: 20, cor: '#fff', vida: .42 }); solta({ tipo: 'risco', x, y, r: .75, raio: 130, l: 15, cor: '#8fd0ff', vida: .42, t: -.1 }); faiscas(x, y, 38, 560, ['#fff', '#8fd0ff'], .08); rachar(x, y, 6, 95, .06, 1.2); poeira(x, y, 9, 210, .06); onda(x, y, 130, '#8fd0ff', .06, 14); tremer(10, 380, .05, .02); faixa(t.carta ? `Cortou com o ${t.carta}!` : 'Cortou!', t.quem, 'n1', 1000); }],
     encarte: [900, (x, y, t) => { onda(x, y, 150, '#ffd24a', 0, 20); onda(x, y, 100, '#fff', .1, 10); naipes(x, y, 14, 380, t.np || 'e', ['#ffd24a', '#fff']); faiscas(x, y, 36, 560, ['#ffd24a', '#fff']); rachar(x, y, 7, 115, 0, 1.3); poeira(x, y, 10, 230, 0, '#ffe9a8'); tremer(13, 430, 0, .03); faixa(t.carta ? `Encartou o ${t.carta}!` : 'Encartou!', t.quem, 'n2', 1200); }],
+    // logo abaixo do relé: o ás desce em cima do sete
+    encarteSete: [2000, (x, y, t) => { clarao('#ffe9a8', 260, 0, .42); [0, .14].forEach(d => onda(x, y, 215 - d * 400, d ? '#fff' : '#ffd24a', .06 + d, 24)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; solta({ tipo: 'risco', x: x + Math.cos(a) * 95, y: y + Math.sin(a) * 95, r: a, raio: 62, l: 12, cor: i % 2 ? '#ffd24a' : '#fff', vida: .5, t: -.06 }); }
+      faiscas(x, y, 54, 680, ['#ffd24a', '#fff', '#ffb52e'], .06); naipes(x, y, 22, 500, t.np || 'e', ['#ffd24a', '#fff'], .08, 1.15); rachar(x, y, 8, 150, .06, 1.8); poeira(x, y, 13, 300, .06, '#ffe9a8'); tremer(17, 560, .06, .045); tremer(6, 230, .7); faixa('Ás no sete!', t.sub || t.quem, 'n35', 1800, .06); }],
     rodou: [1800, (x, y, t) => { for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28; solta({ tipo: 'faisca', x: x + Math.cos(a) * 70, y: y + Math.sin(a) * 70, vx: -Math.sin(a) * 380, vy: Math.cos(a) * 380, atrito: .97, s: 4, vida: .9, cor: CORES[i % 4] }); } onda(x, y, 190, '#5cb4ff'); [0, .22, .44].forEach(d => tremer(8, 210, d)); naipes(x, y, 16, 430, t.np || 'e', ['#5cb4ff', '#fff'], .2); faixa('Rodou o sete!', t.sub, 'n3', 1800); }],
     rele: [2100, (x, y, t) => { clarao('#fff', 260, 0, .5); onda(x, y, 230, '#ff5c8f', .1, 26); onda(x, y, 160, '#fff', .2); faiscas(x, y, 60, 720, CORES, .1); naipes(x, y, 18, 520, t.np || 'e', ['#fff', '#5cb4ff'], .12); rachar(x, y, 9, 170, .1, 2); poeira(x, y, 14, 330, .1); tremer(20, 620, .1, .05); tremer(7, 260, .8); faixa('Relé!', t.sub, 'n4', 1900, .1); }],
     releFundo: [2700, (x, y, t) => { for (let i = 0; i < 24; i++) { const a = R(0, 6.28); solta({ tipo: 'faisca', x: x + Math.cos(a) * 280, y: y + Math.sin(a) * 280, vx: -Math.cos(a) * 540, vy: -Math.sin(a) * 540, s: 3, vida: .5, cor: '#8fd0ff' }); } clarao('#cfe8ff', 420, .5, .8); [0, .14, .28].forEach(d => onda(x, y, 260 + d * 420, d ? '#5cb4ff' : '#fff', .5 + d, 30)); faiscas(x, y, 110, 950, CORES, .5); naipes(x, y, 34, 720, t.np || 'e', ['#fff', '#5cb4ff', '#ffd24a'], .5, 1.2); tremer(3, 480); rachar(x, y, 11, 240, .5, 2.4); poeira(x, y, 18, 430, .5); tremer(27, 850, .5, .07); tremer(10, 300, 1.45); fogo(1.1, t.np); fogo(1.4); faixa('Relé de fundo!', t.sub, 'n5', 2200, .5); }],
@@ -2129,7 +2137,7 @@ const htmlAjustes = () => `
   <label class="op"><input type="checkbox" data-pref="tremida" ${Loja.tremida ? 'checked' : ''} ${Loja.efeitos ? '' : 'disabled'}><span>Tremidas e vibração<small>A tela treme; em alguns celulares, o aparelho também vibra.</small></span></label>`;
 const htmlVisual = () => `${Conta.ligada ? `<p class="nota">${Conta.logado ? `Você tem ${saldo()}. Toque em um item com preço para comprar.` : 'Os itens com preço são comprados com moedas. Entre com o Google para juntar as suas.'}</p>` : ''}<h3>Cor de fundo</h3><div class="cores" role="group" aria-label="Cor de fundo">${Object.entries(FUNDOS).map(([k, [n, h, c, l, clara]]) => `<button data-a="fundo" data-k="${k}" data-item="f_${k}" aria-pressed="${k === Loja.fundo}"><i style="--h:${h};--c:${c};--l:${l};--s:${clara ? -1 : 1}"></i>${n}${preco('f_' + k)}</button>`).join('')}</div>
   ${htmlEstilos()}`;
-const LISTAFX = [['encartar', 'Encartar'], ['cortar', 'Cortar'], ['cortarAlto', 'Cortar com 7 ou ás'], ['encarte', 'Encartar com 7 ou ás'], ['rele', 'Relé'], ['releFundo', 'Relé de fundo'], ['releCopas', 'Relé de copas'], ['gato', 'Cara de gato'], ['releFundoCopas', 'Relé de fundo de copas'], ['releFundoCopasGato', 'Relé de fundo de copas e cara de gato']];
+const LISTAFX = [['encartar', 'Encartar'], ['cortar', 'Cortar'], ['cortarAlto', 'Cortar com 7 ou ás'], ['encarte', 'Encartar com 7 ou ás'], ['encarteSete', 'Ás em cima do sete'], ['rele', 'Relé'], ['releFundo', 'Relé de fundo'], ['releCopas', 'Relé de copas'], ['gato', 'Cara de gato'], ['releFundoCopas', 'Relé de fundo de copas'], ['releFundoCopasGato', 'Relé de fundo de copas e cara de gato']];
 const nomeItem = id => { const k = id.slice(2); return id[0] === 'f' ? `Fundo ${FUNDOS[k][0]}` : id[0] === 'b' ? `Baralho ${Baralhos.E[k].nome}` : `Verso ${Baralhos.V[k].nome}`; };
 let naLoja = '';
 const JANELAS = {
@@ -2167,7 +2175,7 @@ const JANELAS = {
     <h3>Força e valor</h3><p>Ás 11, sete 10, rei 4, valete 3, dama 2. As outras não valem nada: 6, 5, 4, 3 e 2, nessa ordem.</p>
     <h3>Pontos da partida</h3><table><tr><th>Lance</th><th>Normal</th><th>Copas</th></tr><tr><td>Ganhar o ponto</td><td>1</td><td>${(mesa?.v?.op || Loja.op).copasVitoria ? 2 : 1}</td></tr><tr><td>Relé: ás de trunfo em cima do 7 deles</td><td>1</td><td>2</td></tr><tr><td>Relé de fundo: o 7 abre a rodada e o ás fecha</td><td>2</td><td>4</td></tr><tr><td>Rodar o sete: abrir com o 7 de trunfo e ele passar</td><td>1</td><td>2</td></tr><tr><td>Capote: eles fizeram 30 ou menos</td><td>+1</td><td>+1</td></tr><tr><td>Vencer com 61 certinho</td><td>+1</td><td>+1</td></tr></table>
 ${Conta.ligada ? `<h3>Moedas</h3><ul><li>Conta nova começa com ${MOEDAS.inicio} moedas, e todo dia dá para pegar mais ${MOEDAS.dia}.</li><li>No modo apostado, a entrada custa 10, 25 ou 50.<br>${Object.keys(MESAS).map(e => txMesa(e)).join('<br>')}</li><li>Conta como gente quando pelo menos um dos rivais é uma pessoa.</li><li>No modo normal não tem entrada, e ganhar a partida dá ${MOEDAS.normal} moedas, até ${MOEDAS.normais} vezes por dia.</li><li>Todo dia tem três missões, que valem ${MOEDAS.missoes.join(', ').replace(/, (\d+)$/, ' e $1')} moedas.</li><li>Ficou com menos de ${MOEDAS.entrada}? Uma vez por dia dá para pegar ${MOEDAS.socorro} de socorro.</li><li>Sair no meio perde a entrada.</li><li>As moedas são só do jogo: servem para comprar visuais e não valem dinheiro.</li></ul>` : ''}
-    <h3>Terminar antes da hora</h3><p>Na pausa, dá para pedir para terminar o jogo agora. Se todos aceitarem, ganha quem está na frente no placar. Empatado, ganha a dupla com mais cortes na mão; se empatar nisso também, perde a dupla de quem pediu.</p>
+    <h3>Terminar antes da hora</h3><p>Na pausa, dá para pedir para terminar o jogo agora. Se todos aceitarem, ganha quem está na frente no placar. Empatado, ganha a dupla que somou mais pontos nas cartas, contando todos os pontos da partida, até o que está em andamento. Se empatar nisso também, perde a dupla de quem pediu.</p>
     <h3>Antes de começar</h3><ul><li>Quem está à esquerda do carteador bate copas ou corta o baralho.</li><li>Se no corte sair 7 ou ás, o naipe vira ao avesso: paus vira espadas, copas vira ouros, e vice-versa. A carta volta para dentro do monte, que é embaralhado de novo.</li><li>Quem recebeu o 2 de trunfo tem 10 segundos para trocar pela carta virada: toque no 2, na virada ou no botão. Se ninguém recebeu o 2, o jogo já começa.</li></ul>
     <h3>Durante o jogo</h3><ul><li>Cada um tem 30 segundos para jogar. Se o tempo acabar, cai uma carta aleatória.</li><li>Quem leva a rodada compra primeiro, e os outros seguem no sentido do jogo. Em todo ponto, quem recebe a primeira carta e abre é o parceiro de quem cortou.</li><li>Se a mesa ligar a opção, cada um vê a mão do parceiro por 5 segundos, antes da primeira carta e quando o monte acaba.</li><li>Quando o monte acaba, se uma dupla tiver os três maiores cortes que ainda não saíram, ela pode revelar as cartas e levar todos os pontos que sobraram, ou continuar jogando. Se saiu um corte grande no meio da rodada, vale o que restou. Os botões aparecem só para a dupla, sem parar o jogo. Com duas cartas na mão, vale para os dois maiores. Basta um da dupla apertar.</li><li>Quando sobra uma carta na mão de cada um, elas descem sozinhas.</li><li>Não precisa seguir o naipe.</li><li><b>Cortar</b> é tomar a rodada com trunfo. <b>Encartar</b> é tomar com carta maior do mesmo naipe.</li><li>O 7 de trunfo não sai de fundo (como quarta carta), só na última rodada.</li><li>O ás de trunfo só sai depois do 7, se essa opção estiver ligada na mesa.</li><li>Ás em cima do 7 do parceiro não é relé.</li><li>60 a 60: ninguém marca e o próximo ponto vale mais 1.</li><li>No botão Parceiro, marque uma ou mais opções e toque em Mandar. Na vez dele você pede (“Corta ou enche”); na sua, você pergunta (“Posso cortar ou encher?”).</li><li>Em 6 de cada 10 vezes, os rivais ouvem o que você fala para o parceiro; nas outras, sai como cochicho e só a dupla vê. Se a pergunta foi cochichada, a resposta também é.</li><li>Quem tem o ás ou o sete de trunfo pode avisar com “Ás” e “Sete”. Em 6 de cada 10 vezes a mesa toda escuta; nas outras, só a dupla vê o cochicho.</li><li>Dupla robô espera 10 segundos pelo seu pedido. Com o botão “Vai”, ela decide e joga na hora. Com “E aí?”, na sua vez, você pede uma dica. O robô também costuma perguntar “E aí?” para você, e joga o que você responder.</li><li>No online, se todo mundo sair ou esconder o jogo, a partida para. Depois de um minuto, a mesa fecha.</li></ul>
     <h3>Cara de gato</h3><p>É ganhar a partida de 4 a 0.</p></div>`,
@@ -2398,7 +2406,7 @@ function desenharResultado(v, nos) {
   r.innerHTML = `<div class="caixa res"><h2>${d < 0 ? 'Empatou!' : fim ? (ganhou ? 'Vocês ganharam!' : 'Eles ganharam') : ganhou ? 'O ponto foi nosso!' : 'O ponto foi deles'}</h2>
     ${fim ? `<p><b>${v.placar[nos]} a ${v.placar[1 - nos]}</b>${v.gato ? ', cara de gato' : ''}</p>` : ''}
     ${cheia ? `<div class="pts"><div class="d0"><b>${v.pontos[nos]}</b>Nós</div><div class="d1"><b>${v.pontos[1 - nos]}</b>Eles</div></div>` : ''}
-    ${fim && v.acordo ? `<p>${esc(nomeDe(v.acordo.l))} pediu para terminar agora.${v.acordo.por === 'cortes' ? ` No desempate, cortes na mão: ${v.acordo.cortes[nos]} a ${v.acordo.cortes[1 - nos]}.` : v.acordo.por === 'pedido' ? ' Empate em tudo: perde a dupla de quem pediu.' : ''}</p>` : v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: o próximo ponto vale mais 1.</p>'}
+    ${fim && v.acordo ? `<p>${esc(nomeDe(v.acordo.l))} pediu para terminar agora.${v.acordo.por === 'pontos' ? ` No desempate, pontos das cartas na partida toda: ${v.acordo.soma[nos]} a ${v.acordo.soma[1 - nos]}.` : v.acordo.por === 'pedido' ? ' Empate em tudo: perde a dupla de quem pediu.' : ''}</p>` : v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: o próximo ponto vale mais 1.</p>'}
     ${fim && v.op.aposta && Conta.ligada ? `<p class="aposta">${!Conta.apostou(mesa) ? 'Você não pagou a entrada desta partida.' : ganhou ? `${MOEDA}<b>+${ganho(Conta.d.jogo, v.placar[1 - v.campeao])}</b> moedas para você` : `A entrada de ${entradaDe(v)} moedas ficou na mesa.`}</p>` : ''}
     ${fim && !v.op.aposta && ganhou && Conta.ligada && Loja.d.normal?.id === v.partida ? `<p class="aposta">${Loja.d.normal.n < 0 ? 'Sem internet: esta vitória não rendeu moedas.' : Loja.d.normal.n ? `${MOEDA}<b>+${MOEDAS.normal}</b> moedas (${Loja.d.normal.n} de ${MOEDAS.normais} hoje)` : 'Você já ganhou as moedas de hoje no modo normal.'}</p>` : ''}
     ${fim ? (G2.ganhas || []).map(k => `<div class="ganhou"><span data-m="${k}"></span><div><b>${CONQUISTAS[k].nome}</b><small>Você ganhou o baralho ${Baralhos.E[k].nome}</small><button class="b s" data-a="usarconq" data-k="${k}"${Loja.estilo === k ? ' disabled>Em uso' : '>Usar'}</button></div></div>`).join('') : ''}
@@ -2413,12 +2421,13 @@ function tocarEfeitos(v) {
     const quem = f.l != null ? nomeDe(f.l) : '', dd = f.l != null ? f.l % 2 : f.d, t = { quem, np: f.c?.[1], carta: f.c ? (f.c[0] === 'A' ? 'ás' : f.c[0]) : '' };
     if (/^rele|^rodou/.test(f.k)) { const e = v.extras.filter(x => /Rel|Rod/.test(x.motivo)).pop(); t.sub = `${quem}: +${e ? e.n : 1} para ${dd === nos ? 'nós' : 'eles'}`; t.np = v.trunfo; }
     if (f.k === 'revelou') t.sub = `${quem} revelou: ${v.revela ? v.revela.valor : ''} pontos para ${dd === nos ? 'nós' : 'eles'}`;
+    if (f.k === 'encarteSete') t.sub = `${quem}: ${(v.mesa || []).reduce((s, j) => s + Motor.pts(j.c), 0)} pontos na mesa`;
     if (f.k === 'capote') t.sub = dd === nos ? 'Eles não passaram de 30' : 'Não passamos de 30';
     if (f.k === 'gato') t.sub = dd === nos ? '4 a 0 para nós' : '4 a 0 para eles';
     if (f.k === 'tempo') { Som.toca('tempo'); aviso(f.l === meuLugar() ? 'Seu tempo acabou: caiu uma carta aleatória.' : `Acabou o tempo de ${quem}.`); continue; }
     if (f.k === 'troca') { Som.toca('recolhe'); aviso(`${quem} trocou o 2 ${pelaCarta(f.c || v.trocou.c)}.`); continue; }
     if (/^rele/.test(f.k) && f.l === meuLugar()) anotar({ rele: 1, fundo: /Fundo/.test(f.k) ? 1 : 0, copas: /FundoCopas/.test(f.k) ? 1 : 0 });
-    if (f.l === meuLugar() && /^cortar|^encart/.test(f.k)) { const c = /^cortar/.test(f.k); Missoes.conta({ corta: c, encarta: !c, alta: f.k === 'encarte', cortabisca: c ? (v.mesa || []).filter(j => j.l % 2 !== nos && Motor.alto(j.c)).length : 0 }); }
+    if (f.l === meuLugar() && /^cortar|^encart/.test(f.k)) { const c = /^cortar/.test(f.k); Missoes.conta({ corta: c, encarta: !c, alta: /^encarte/.test(f.k), cortabisca: c ? (v.mesa || []).filter(j => j.l % 2 !== nos && Motor.alto(j.c)).length : 0 }); }
     if ((f.k === 'fimMao' || f.k === 'capote') && dd === nos) Missoes.conta({ mao: 1, capote: f.k === 'capote', p80: v.pontos && v.pontos[nos] >= 80 });
     if (f.k === 'rodou' && f.l === meuLugar()) anotar({ rodou: 1 }); if (f.k === 'capote' && dd === nos) anotar({ capote: 1 });
     if (/^campeao$|^gato$|Gato$/.test(f.k)) { t.ganhou = v.campeao === nos; 
@@ -2512,7 +2521,7 @@ function montarParceiro() {
 }
 // ----- terminar o jogo agora -----
 const seAcabar = (v, eu, l) => { const n = eu % 2, [a, b] = [v.placar[n], v.placar[1 - n]], meu = l % 2 === n;
-  return a !== b ? `Está ${a} a ${b}: ${a > b ? 'sua dupla ganha' : 'a outra dupla ganha'}.` : `Está empatado em ${a} a ${b}: ganha a dupla que tiver mais cortes na mão agora. Se empatar nisso também, ${meu ? 'sua dupla perde, porque o pedido é seu' : 'sua dupla ganha, porque o pedido é deles'}.`; };
+  return a !== b ? `Está ${a} a ${b}: ${a > b ? 'sua dupla ganha' : 'a outra dupla ganha'}.` : `Está empatado em ${a} a ${b}: ganha a dupla que somou mais pontos nas cartas na partida toda. Se empatar nisso também, ${meu ? 'sua dupla perde, porque o pedido é seu' : 'sua dupla ganha, porque o pedido é deles'}.`; };
 function pedidoDeFim(v, eu) {
   const d = $('pedido'), p = v.pedido, meu = p && !p.ok.includes(eu), ch = meu ? p.id : ''; if (d._ch !== ch) { d._ch = ch; d.hidden = !ch;
     if (ch) { d.innerHTML = `<div class="caixa"><h2>${esc(nomeDe(p.l))} quer terminar o jogo agora</h2><p style="margin:12px 0 16px">${seAcabar(v, eu, p.l)}${v.op.aposta && Conta.ligada ? ' Quem ganhar recebe o prêmio.' : ''}</p><div class="pilha"><button class="b" data-a="acabarSim">Terminar agora</button><button class="b s" data-a="acabarNao">Continuar jogando</button></div></div>`; Som.toca('sim'); } }
@@ -2668,7 +2677,7 @@ document.addEventListener('visibilitychange', acordada); document.addEventListen
 // ===== RESUMO DA PARTIDA E CÂMERA LENTA =====
 // v.est vem do motor: p = pontos que cada um levou, b = biscas (7 e ás) que cada um entregou aos rivais, m = o melhor lance
 const maiorDe = a => { const n = Math.max(...a); return n ? { n, l: a.map((x, i) => x === n ? i : -1).filter(i => i >= 0) } : null; };
-const LANCE = k => /FundoCopas$/.test(k) ? 'Relé de fundo de copas' : /Fundo/.test(k) ? 'Relé de fundo' : /Copas/.test(k) ? 'Relé de copas' : k === 'rele' ? 'Relé' : k === 'corte' ? 'Corte' : 'Encarte';
+const LANCE = k => /FundoCopas$/.test(k) ? 'Relé de fundo de copas' : /Fundo/.test(k) ? 'Relé de fundo' : /Copas/.test(k) ? 'Relé de copas' : k === 'rele' ? 'Relé' : k === 'encarteSete' ? 'Ás no sete' : k === 'corte' ? 'Corte' : 'Encarte';
 const dadosResumo = v => { const n = l => v.lugares[l].nome, e = v.est; return { pts: maiorDe(e.p), ent: maiorDe(e.b), m: e.m, nomes: l => l.map(n).join(' e ') }; };
 let imagemPronta = null;
 Object.assign(JANELAS, {
@@ -2690,14 +2699,14 @@ const Cinema = {
       setTimeout(() => { if (!viva()) return; const d = document.createElement('div'); d.className = 'cc'; d.style.cssText = `width:${w}px;z-index:${este ? 9 : 2 + i}`; d.innerHTML = carta(j.c); p.append(d); const fim = em(meio[0] + dx, meio[1] + dy, r, 1);
         if (!este || calmo) { d.animate([{ transform: em(x, y, q * 90, .5), opacity: 0 }, { transform: fim, opacity: 1 }], { duration: dura, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'both' }); Som.toca('carta'); }
         else { p.classList.add('escuro'); Som.toca('coracao'); setTimeout(() => viva() && Som.toca('coracao'), 900); d.animate([{ transform: em(x, y, q * 90, .5), opacity: 0 }, { transform: em(x + (meio[0] - x) * .35, y + (meio[1] - y) * .35, q * 40, 1.500), opacity: 1, offset: .3 }, { transform: em(meio[0], meio[1] - 6, r * 2 - 5, 2), opacity: 1, offset: .82, easing: 'cubic-bezier(.9,0,1,.5)' }, { transform: fim, opacity: 1 }], { duration: dura, fill: 'both' }); }
-        if (este) { d.classList.add('ganhou1'); setTimeout(() => { if (!viva()) return; p.classList.remove('escuro'); const b = p.getBoundingClientRect(), X = b.left + meio[0], Y = b.top + meio[1], T = p.querySelector('.titulo'); Som.toca(/^rele/.test(m.k) ? 'rele' : m.k === 'corte' ? 'cortarAlto' : 'encarte'); Efeitos.tremer(18, 500); Efeitos.onda(X, Y, 200, '#ffffffcc', 0, 20); Efeitos.onda(X, Y, 130, '#ffd24a', .08, 12); for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, f = 200 + Math.random() * 420; Efeitos.solta({ tipo: 'faisca', x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f, g: 420, atrito: .96, s: 3, vida: .9, cor: k % 2 ? '#ffd24a' : '#fff' }); }
+        if (este) { d.classList.add('ganhou1'); setTimeout(() => { if (!viva()) return; p.classList.remove('escuro'); const b = p.getBoundingClientRect(), X = b.left + meio[0], Y = b.top + meio[1], T = p.querySelector('.titulo'); Som.toca(/^rele/.test(m.k) ? 'rele' : m.k === 'corte' ? 'cortarAlto' : m.k); Efeitos.tremer(18, 500); Efeitos.onda(X, Y, 200, '#ffffffcc', 0, 20); Efeitos.onda(X, Y, 130, '#ffd24a', .08, 12); for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, f = 200 + Math.random() * 420; Efeitos.solta({ tipo: 'faisca', x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f, g: 420, atrito: .96, s: 3, vida: .9, cor: k % 2 ? '#ffd24a' : '#fff' }); }
           T.hidden = false; T.textContent = `${LANCE(m.k)}!`; if (!calmo) T.animate([{ scale: 2.4, opacity: 0 }, { scale: .94, opacity: 1, offset: .6 }, { scale: 1 }], { duration: 380 }); }, dura); }
       }, ini); });
   },
 };
 Object.assign(ACOES, {
   resumo: () => abrir('resumo'),
-  replay(b) { const v = mesa.v; if (b.dataset.k === 'melhor') Cinema.m = v.est.m; else { const u = v.ultima, t = u.cartas.find(j => j.l === u.l), s = u.cartas.find(j => j.c === '7' + v.trunfo); Cinema.m = { mesa: u.cartas, l: u.l, c: t.c, k: t.c === 'A' + v.trunfo && s && s.l % 2 !== t.l % 2 ? 'rele' : t.c[1] === v.trunfo && u.cartas[0].c[1] !== v.trunfo ? 'corte' : 'encarte' }; } const de = janela; abrir('replay', de); requestAnimationFrame(() => Cinema.passar()); },
+  replay(b) { const v = mesa.v; if (b.dataset.k === 'melhor') Cinema.m = v.est.m; else { const u = v.ultima, t = u.cartas.find(j => j.l === u.l), s = u.cartas.find(j => j.c === '7' + v.trunfo); Cinema.m = { mesa: u.cartas, l: u.l, c: t.c, k: t.c === 'A' + v.trunfo && s && s.l % 2 !== t.l % 2 ? 'rele' : t.c[1] === v.trunfo && u.cartas[0].c[1] !== v.trunfo ? 'corte' : t.c[0] === 'A' && u.cartas.some(j => j.c === '7' + t.c[1]) ? 'encarteSete' : 'encarte' }; } const de = janela; abrir('replay', de); requestAnimationFrame(() => Cinema.passar()); },
   denovo: () => Cinema.passar(),
   async mandarresumo(b) {
     b.disabled = true; const x = await imagemPronta; if (b.isConnected) b.disabled = false; if (!x) return aviso('Não deu para montar a imagem aqui.'); const f = new File([x], 'bisca-resumo.png', { type: 'image/png' });

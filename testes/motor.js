@@ -13,9 +13,10 @@ joga('p',[['7p','3c'],['2o'],['3o'],['Ap','4o']],['7p','2o','3o','Ap']);A.equal(
 joga('c',[['7c','3p'],['2o'],['3o'],['Ac','4o']],['7c','2o','3o','Ac']);A.equal(k(),'releFundoCopasGato');A.equal(S.fase,'fimPartida');A.deepEqual(S.placar,[0,4]);
 joga('c',[['7c','3p'],['2o'],['3o'],['Ac','4o']],['7c','2o','3o','Ac'],{placar:[1,0]});A.equal(k(),'releFundoCopas,campeao');
 joga('p',[['7p','3c'],['2o'],['3o'],['Ap','4o']],['7p','2o','3o','Ap'],{placar:[0,3]});A.equal(k(),'releFundo,gato');
-joga('p',[['7p','3c'],['2o'],['Ap'],['4o']],['7p','2o','Ap']);A.equal(k(),'encarte');A.deepEqual(S.placar,[0,0]); // parceiro
+joga('p',[['7p','3c'],['2o'],['Ap'],['4o']],['7p','2o','Ap']);A.equal(k(),'encarteSete');A.deepEqual(S.placar,[0,0]); // parceiro
 joga('p',[['Kc'],['2p']],['Kc','2p']);A.equal(k(),'cortar');
 joga('p',[['Kc'],['7p']],['Kc','7p']);A.equal(k(),'cortarAlto');
+joga('p',[['7c'],['Ac']],['7c','Ac']);A.equal(k(),'encarteSete');joga('p',[['7c'],['2p'],['Ac']],['7c','2p','Ac']);A.equal(k(),'carta');joga('p',[['7o'],['Ac']],['7o','Ac']);A.equal(k(),'carta');
 joga('p',[['Kc'],['7c']],['Kc','7c']);A.equal(k(),'encarte');
 joga('p',[['3c'],['Kc']],['3c','Kc']);A.equal(k(),'encartar');
 joga('p',[['Kc'],['3c']],['Kc','3c']);A.equal(k(),'carta');

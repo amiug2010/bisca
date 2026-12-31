@@ -3,7 +3,7 @@
 const ESPERA_DUPLA = 10000;                              // robô esperando o pedido do parceiro
 const VEZ = 30000;                                       // tempo para jogar, em milissegundos
 const Relogio = { dif: 0, agora() { return Date.now() + this.dif; } };   // no online, acertado com o servidor
-const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, thamires: 3000, bateu: 700, viradaAvesso: 1300 };
+const TEMPO_FX = { encartar: 200, revelou: 1500, troca: 1200, cartas: 1500, recolhe: 700, cortar: 450, cortarAlto: 950, encarte: 1150, encarteSete: 2000, rodou: 1800, rele: 2100, releFundo: 2700, releCopas: 3100, gato: 4300, releFundoCopas: 4600, releFundoCopasGato: 7200, capote: 2500, thamires: 3000, bateu: 700, viradaAvesso: 1300 };
 const ROBOS = ['Zeca', 'Nair', 'Tião', 'Dalva'];
 // ----- falas (emotes) -----
 const FALAS = {
@@ -147,7 +147,7 @@ class Anfitriao {
   jogadaca(f) {
     const S = this.S; if (/^rele/.test(f.k) || f.k === 'gato' || f.k === 'capote') return 3; if (f.k === 'rodou') return 2;
     if (f.l == null || !f.c || !S.mesa) return 0; const deles = S.mesa.filter(j => j.l % 2 !== f.l % 2);
-    if (f.k === 'encarte' && f.c[0] === 'A' && deles.some(j => j.c === '7' + f.c[1])) return 3;          // ás em cima do 7
+    if (f.k === 'encarteSete' && deles.some(j => j.c === '7' + f.c[1])) return 3;          // ás em cima do 7
     return /^cortar/.test(f.k) && deles.some(j => Motor.alto(j.c)) ? 2 : 0;                                // cortou uma bisca deles
   }
   // os robôs da dupla ficam uns segundos zoando os rivais
@@ -295,7 +295,7 @@ class Anfitriao {
     if (novoFx && S.maos && S.fx.l.some(f => f.k === 'cartas' || f.k === 'recolhe')) this.avisarNovas(TEMPO_FX.cartas);
     if (novoFx) for (const f of S.fx.l) {              // robô elogia a dupla
       const p = f.l != null ? (f.l + 2) % 4 : -1;
-      if (p >= 0 && this.ehRobo(p) && (/^rele|rodou|cortarAlto/.test(f.k) || (f.k === 'encarte' && Math.random() < .5)) && Math.random() < .35) this.diz(p, Math.random() < .75 ? 'b1' : 'b2', (TEMPO_FX[f.k] || 0) + 500);
+      if (p >= 0 && this.ehRobo(p) && (/^rele|rodou|cortarAlto|encarteSete/.test(f.k) || (f.k === 'encarte' && Math.random() < .5)) && Math.random() < .35) this.diz(p, Math.random() < .75 ? 'b1' : 'b2', (TEMPO_FX[f.k] || 0) + 500);
     }
     if (novoFx) for (const f of S.fx.l) if (f.l != null && this.ehRobo(f.l) && Math.random() < ({ cortarAlto: .18, encarte: .15 }[f.k] || 0) && !this.jogadaca(f)) this.provocar(f.l, (TEMPO_FX[f.k] || 0) + 200);
     if (novoFx) for (const f of S.fx.l) { const n = this.jogadaca(f); if (n) { this.zoar(f, n, extra + 200); break; } }

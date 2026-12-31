@@ -15,10 +15,14 @@ const FALAS = {
   corta: { t: 'Corta' }, enche: { t: 'Enche' }, ponto: { t: 'Pontinho' }, deixa: { t: 'Deixa ir embora' }
 };
 // c1 a c15 e q1 a q15: cada opção vale 1, 2, 4 ou 8, e o número é a soma do que foi marcado
-const OPCOES_FALA = [['corte', 'corta', 'corte'], ['bisca', 'enche', 'bisca'], ['figura', 'pontinho', 'pontinho'], ['lixo', 'deixa ir embora', 'lixo']];
+const OPCOES_FALA = [['corte', 'corta', 'cortar'], ['bisca', 'enche', 'encher'], ['figura', 'pontinho', 'pontinho'], ['lixo', 'deixa ir embora', 'lixo']];
+const RESPOSTA = { corte: 'corta', bisca: 'enche', figura: 'ponto', lixo: 'lixo', nada: 'nada' };        // "posso cortar ou encher?" "corta"
 for (let n = 1; n < 16; n++) {
-  const o = OPCOES_FALA.filter((_, i) => n >> i & 1), tipos = o.map(x => x[0]), junta = i => { const p = o.map(x => x[i]), f = p.length > 1 ? p.slice(0, -1).join(', ') + ' ou ' + p[p.length - 1] : p[0]; return f[0].toUpperCase() + f.slice(1); };
-  FALAS['c' + n] = { t: junta(1), c: tipos }; FALAS['q' + n] = { t: junta(2) + '?', q: tipos, r: o.length > 1 ? (['corte', 'bisca', 'lixo'].every(t => tipos.includes(t)) ? tipos : [...tipos, 'nada']) : ['sim', 'nao'] };
+  const o = OPCOES_FALA.filter((_, i) => n >> i & 1), tipos = o.map(x => x[0]), junta = p => p.length > 1 ? p.slice(0, -1).join(', ') + ' ou ' + p[p.length - 1] : p[0];
+  const pede = junta(o.map(x => x[1])), verbos = [], cartas = []; for (const [t, , v] of o) t === 'corte' || t === 'bisca' ? verbos.push(v) : cartas.unshift(v);
+  if (cartas.length) cartas[0] = 'jogar ' + cartas[0];                                                  // "posso jogar lixo ou pontinho?"
+  FALAS['c' + n] = { t: pede[0].toUpperCase() + pede.slice(1), c: tipos };
+  FALAS['q' + n] = { t: `Posso ${junta([...verbos, ...cartas])}?`, q: tipos, r: o.length > 1 ? (['corte', 'bisca', 'lixo'].every(t => tipos.includes(t)) ? tipos : [...tipos, 'nada']).map(t => RESPOSTA[t]) : ['sim', 'nao'] };
 }
 const VALE = { corte: ['corte'], bisca: ['bisca', 'figura'], figura: ['figura'], lixo: ['lixo', 'figura'] };   // o que conta como atender ao pedido
 // falas para o parceiro: podem virar cochicho
@@ -200,7 +204,7 @@ class Anfitriao {
   async responder(p, q) {
     const S = this.S, jogou = S.mesa.some(j => j.l === p); let ok = q.filter(t => this.quer(p, t));
     if (jogou || ok.length > 1) { const c = await Cabeca.pede('conselho', S, p); if (jogou) ok = q.filter(t => VALE[c].includes(t)); else if (ok.includes(c)) ok = [c]; }   // já jogou nesta rodada: opina pela mesa
-    return q.length === 1 ? (ok.length ? 'sim' : 'nao') : ok[0] || 'nada';
+    return q.length === 1 ? (ok.length ? 'sim' : 'nao') : RESPOSTA[ok[0] || 'nada'];
   }
   // dois robôs em dupla combinando a jogada de l; devolve quanto tempo a conversa leva
   papo(l, at, quer) {

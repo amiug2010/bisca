@@ -25,7 +25,7 @@ function aparencia() {
 
 // ----- pedaços reaproveitados -----
 const MOEDA = '<svg class="mo" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#ffc62e" stroke="#a86a00" stroke-width="1.6"/><circle cx="10" cy="10" r="6" fill="none" stroke="#a86a00" stroke-width="1.1"/><path d="M10 6.200L13 10 10 13.800 7 10Z" fill="#a86a00"/></svg>';
-const preco = id => Conta.tem(id) ? '' : `<em class="preco">${MOEDA}${Conta.custo(id)}</em>`;
+const preco = id => Conta.tem(id) ? '' : conquistaDe(id) ? '<em class="preco">Conquista</em>' : `<em class="preco">${MOEDA}${Conta.custo(id)}</em>`;
 const saldo = () => `<span class="saldo">${MOEDA}<b>${Conta.moedas}</b><span class="oculto"> moedas</span></span>`;
 // comprou ou trocou de conta: tira os preços do que já é seu e marca o que está em uso
 function marcarPosse() {
@@ -39,9 +39,9 @@ function miniaturas() {
   requestAnimationFrame(miniaturas);
 }
 new MutationObserver(() => { if (!miniaturas.on && document.querySelector('[data-m]')) { miniaturas.on = true; requestAnimationFrame(() => requestAnimationFrame(miniaturas)); } }).observe(document.documentElement, { childList: true, subtree: true });
-const porPreco = (o, q) => Object.entries(o).sort((a, b) => PRECOS[q + a[0]] - PRECOS[q + b[0]]);
+const porPreco = (o, q) => Object.entries(o).sort((a, b) => (PRECOS[q + a[0]] ?? 1e6) - (PRECOS[q + b[0]] ?? 1e6));
 const htmlEstilos = () => `<h3>Frente das cartas</h3><div class="estilos" role="group" aria-label="Frente das cartas">${porPreco(Baralhos.E, 'b_').map(([k, e]) => `<button class="est" data-a="estilo" data-k="${k}" data-item="b_${k}" aria-pressed="${k === Loja.estilo}"><span data-m="${k}"></span>${e.nome}${preco('b_' + k)}</button>`).join('')}</div>
-  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...porPreco(Baralhos.V, 'v_')].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === Loja.versoFixo}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
+  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...porPreco(Baralhos.V, 'v_').filter(([k]) => !CONQUISTAS[k] || Perfil.tem(k))].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === Loja.versoFixo}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
 const htmlAjustes = () => `
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
   <div class="desl"><label for="aVolume">Sons</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
@@ -57,6 +57,14 @@ const JANELAS = {
   baixar: () => { const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1), dentro = /; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(u);
     const passos = dentro ? ['Abra este endereço no Chrome ou, no iPhone, no Safari.', 'Toque de novo em “Baixar app”.'] : ios ? ['No Safari, toque no botão Compartilhar.', 'Escolha “Adicionar à Tela de Início”.', 'Toque em “Adicionar”.'] : ['Abra o menu do navegador (os três pontinhos).', 'Toque em “Instalar app” ou “Adicionar à tela inicial”.', 'Confirme em “Instalar”.'];
     return `${topo('Baixar o app')}<p style="margin:12px 0">O jogo ganha um ícone na tela inicial, abre em tela cheia e funciona sem internet contra robôs.</p><ol class="passos">${passos.map(x => `<li>${x}</li>`).join('')}</ol>${dentro || ios ? '' : '<p class="nota" style="margin-top:12px">Já instalou? É só abrir pelo ícone da Bisca.</p>'}`; },
+  perfil: () => { const p = Perfil.dados, j = p.j || 0, v = p.v || 0, ps = Perfil.parceiros().filter(x => x.v), feitas = Object.keys(CONQUISTAS).filter(k => Perfil.tem(k)).length;
+    return `${topo('Perfil')}<div class="trio">${[[v, v === 1 ? 'vitória' : 'vitórias'], [j, j === 1 ? 'partida' : 'partidas'], [p.melhor || 0, 'seguidas, no recorde']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')}</div>
+    <h3>Parceiro com quem você mais ganha</h3>${ps.length ? `<ol class="pars">${ps.slice(0, 3).map(x => `<li><b>${esc(x.n)}</b><span>ganhou ${x.v} de ${x.j}</span></li>`).join('')}</ol>` : '<p class="nota">Aparece aqui depois da sua primeira vitória.</p>'}
+    <h3>Seus lances</h3>${[['rele', 'Relés'], ['fundo', 'Relés de fundo'], ['copas', 'Relés de fundo de copas'], ['rodou', 'Setes rodados'], ['capote', 'Capotes da sua dupla'], ['gato', 'Caras de gato']].map(([k, t]) => `<p class="conta"><span>${t}</span><b>${p[k] || 0}</b></p>`).join('')}
+    <h3>Conquistas: ${feitas} de ${Object.keys(CONQUISTAS).length}</h3><p class="nota">Cada uma dá um baralho que não se compra. Contra robôs também vale.</p>
+    <div class="conqs">${Object.entries(CONQUISTAS).map(([k, c]) => { const t = Perfil.tem(k), n = Perfil.feito(k); return `<button data-a="conq" data-k="${k}" class="${t ? 'feita' : ''}"><span data-m="${k}"></span><span><b>${c.nome}</b><small>${c.como}</small>${t ? `<em>Baralho ${Baralhos.E[k].nome} liberado</em>` : c.meta > 1 ? `<i class="barra" style="--p:${n / c.meta}"></i><small>${n} de ${c.meta}</small>` : ''}</span></button>`; }).join('')}</div>${Conta.ligada && !Conta.logado ? '<p class="nota" style="margin-top:12px">Sem login, isso fica só neste aparelho. Quando você entrar com o Google, vai para a sua conta.</p>' : ''}`; },
+  conquista: () => { const k = naLoja.slice(2), c = CONQUISTAS[k], t = Perfil.tem(k);
+    return `${topo(`Baralho ${Baralhos.E[k].nome}`)}<div class="vitrine">${['Kc', 'Qe', 'Jo'].map(x => carta(x, k)).join('') + carta(null, k)}</div><p><b>Conquista: ${c.nome}</b></p><p style="margin:4px 0 14px">${c.como}${c.meta > 1 && !t ? ` Você já tem ${Perfil.feito(k)}.` : ''}</p>${t ? `<button class="b" data-a="usarconq" data-k="${k}" style="width:100%">Usar este baralho</button>` : '<p class="nota">Este baralho não se compra. O verso vem junto.</p>'}`; },
   comprar: () => { const id = naLoja, k = id.slice(2), custo = Conta.custo(id), desc = Conta.desconto(id), falta = custo - Conta.moedas, c = FUNDOS[k], junto = id[0] === 'v' && Baralhos.E[k];
     return `${topo(nomeItem(id))}<div class="vitrine">${id[0] === 'b' ? ['Kc', 'Qe', 'Jo'].map(x => carta(x, k)).join('') + carta(null, k) : id[0] === 'v' ? carta(null, k) : `<i style="--h:${c[1]};--c:${c[2]};--l:${c[3]};--s:${c[4] ? -1 : 1}"></i>`}</div>${id[0] === 'b' ? `<p class="nota">${desc ? 'Você já tem o verso: ele foi descontado do preço.' : 'O verso vem junto.'}</p>` : junto ? `<p class="nota">Este é só o verso. Ele já vem no baralho ${Baralhos.E[k].nome}, por ${PRECOS['b_' + k]}. Se comprar o verso antes, o valor dele é descontado do baralho.</p>` : ''}
     ${Conta.logado ? `${desc ? `<p class="conta"><span>Baralho</span>${MOEDA}<b>${PRECOS[id]}</b></p><p class="conta"><span>Verso que você já tem</span><b>−${desc}</b></p>` : ''}<p class="conta"><span>Preço</span>${MOEDA}<b>${custo}</b></p><p class="conta"><span>Você tem</span>${MOEDA}<b>${Conta.moedas}</b></p><div class="pilha">${falta > 0 ? `<button class="b" disabled>Faltam ${falta} moedas</button><p class="nota">Pegue as ${MOEDAS.dia} moedas do dia ou ganhe partidas.</p>` : '<button class="b" data-a="pagar">Comprar e usar</button>'}</div>` : `<p style="margin:12px 0">Custa ${PRECOS[id]} moedas. Só quem entra com o Google junta moedas.</p><button class="b" data-a="login" style="width:100%">Entrar com o Google</button>`}`; },
@@ -104,8 +112,8 @@ function desenharInicio(erro) {
     ${conf ? `<div class="dupla"><input class="campo" id="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Código da mesa" placeholder="Código da mesa" value="${esc((url || volta || '').toUpperCase().slice(0, 4))}"><button class="b${url ? '' : ' s'}" data-a="entrar">Entrar</button></div>
     <button class="b${url ? ' s' : ''}" data-a="criar">Abrir uma mesa</button>` : ''}
     <button class="b${conf ? ' s' : ''}" data-a="treino">Jogar contra robôs</button>
-    <button class="b s" data-a="visual">Personalizar</button>
-    ${Fire.cfg() ? '' : '<p class="nota">O modo online aparece aqui quando o Firebase estiver configurado.</p>'}${htmlMarcas()}${erro ? `<p role="alert"><b>${esc(erro)}</b></p>` : ''}`;
+    <div class="meia"><button class="b s" data-a="visual">Personalizar</button><button class="b s" data-a="perfil">Perfil</button></div>
+    ${Fire.cfg() ? '' : '<p class="nota">O modo online aparece aqui quando o Firebase estiver configurado.</p>'}${erro ? `<p role="alert"><b>${esc(erro)}</b></p>` : ''}`;
 }
 function pegarNome() { const n = $('nome').value.trim().slice(0, 14); if (!n) { aviso('Escreva seu nome primeiro.'); $('nome').focus(); return null; } Loja.guardar('nome', n); return n; }
 const ERROS = { semconta: 'Entre com o Google para jogar online.', fechada: 'Essa mesa fechou: ficou um minuto sem ninguém.', naoexiste: 'Essa mesa não existe. Confira o código.', tempo: 'O servidor não respondeu. Confira a internet e tente de novo.' };
@@ -261,12 +269,8 @@ function musicaDaVez() {
 }
 setInterval(() => Musica.toca(musicaDaVez()), 250);
 document.addEventListener('visibilitychange', () => { if (document.hidden) Musica.toca(null); });
-// marcas pessoais, guardadas só neste aparelho
-function marcar(o) { const m = { j: 0, v: 0, seq: 0, melhor: 0, rele: 0, gato: 0, ...Loja.d.marcas }; for (const k in o) m[k] += o[k]; if (o.j) { m.seq = o.v ? m.seq + 1 : 0; m.melhor = Math.max(m.melhor, m.seq); } Loja.guardar('marcas', m); }
-function htmlMarcas() {
-  const m = Loja.d.marcas; if (!m || !m.j) return ''; const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-  return `<p class="nota marcas">${[`${pl(m.v, 'vitória', 'vitórias')} em ${pl(m.j, 'partida', 'partidas')}`, m.seq > 1 ? `${m.seq} seguidas agora` : m.melhor > 1 ? `melhor sequência: ${m.melhor}` : '', m.rele ? pl(m.rele, 'relé', 'relés') : '', m.gato ? pl(m.gato, 'cara de gato', 'caras de gato') : ''].filter(Boolean).join(' · ')}</p>`;
-}
+// o que conta para o perfil; se liberou um baralho, avisa na hora e mostra de novo no resultado
+function anotar(d) { for (const k of Perfil.anota(d)) { (G2.ganhas ||= []).push(k); setTimeout(() => { Som.toca('moeda'); aviso(`Conquista: ${CONQUISTAS[k].nome}! Você ganhou o baralho ${Baralhos.E[k].nome}.`); }, 900); } }
 // relógio da vez: barra no nome de quem joga e contagem para mim
 function tiquetaque() {
   const v = mesa && mesa.v; if (!v || !v.fim || $('jogo').hidden || (mesa.solo && mesa.h.pausado)) return;
@@ -300,7 +304,9 @@ function desenharResultado(v, nos) {
     ${fim && v.acordo ? `<p>${esc(nomeDe(v.acordo.l))} pediu para terminar agora.${v.acordo.por === 'cortes' ? ` No desempate, cortes na mão: ${v.acordo.cortes[nos]} a ${v.acordo.cortes[1 - nos]}.` : v.acordo.por === 'pedido' ? ' Empate em tudo: perde a dupla de quem pediu.' : ''}</p>` : v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: o próximo ponto vale mais 1.</p>'}
     ${fim && v.op.aposta && Conta.ligada ? `<p class="aposta">${!Conta.apostou(mesa) ? 'Você não pagou a entrada desta partida.' : ganhou ? `${MOEDA}<b>+${ganho(v.placar[1 - v.campeao])}</b> moedas para você` : `A entrada de ${MOEDAS.entrada} moedas ficou na mesa.`}</p>` : ''}
     ${fim && !v.op.aposta && ganhou && Conta.ligada && Loja.d.normal?.id === v.partida ? `<p class="aposta">${Loja.d.normal.n < 0 ? 'Sem internet: esta vitória não rendeu moedas.' : Loja.d.normal.n ? `${MOEDA}<b>+${MOEDAS.normal}</b> moedas (${Loja.d.normal.n} de ${MOEDAS.normais} hoje)` : 'Você já ganhou as moedas de hoje no modo normal.'}</p>` : ''}
-    ${fim ? (mesa.chefe ? '<button class="b" data-a="comecar">Jogar de novo' + (v.op.aposta ? ` (entrada ${MOEDAS.entrada})` : '') + '</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<p class="nota">Quem conduz a mesa pode começar outra.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.chefe ? `<button class="b" data-a="seguir">Próximo ponto</button>${mesa.solo ? '' : '<p class="nota">Ou espere: ele começa sozinho já já.</p>'}` : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
+    ${fim ? (G2.ganhas || []).map(k => `<div class="ganhou"><span data-m="${k}"></span><div><b>${CONQUISTAS[k].nome}</b><small>Você ganhou o baralho ${Baralhos.E[k].nome}</small><button class="b s" data-a="usarconq" data-k="${k}"${Loja.estilo === k ? ' disabled>Em uso' : '>Usar'}</button></div></div>`).join('') : ''}
+    ${fim && querem(v).length ? `<p><b>${querem(v).map(esc).join(' e ')}</b> ${querem(v).length > 1 ? 'pediram' : 'pediu'} revanche.</p>` : ''}
+    ${fim ? (mesa.chefe ? '<button class="b" data-a="revanche">Revanche, trocando as duplas</button><button class="b s" data-a="comecar">Jogar de novo' + (v.op.aposta ? ` (entrada ${MOEDAS.entrada})` : '') + '</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<button class="b" data-a="revanche"' + ((v.quer || []).includes(meuLugar()) ? ' disabled' : '') + '>Pedir revanche, trocando as duplas</button><p class="nota">Quem conduz a mesa começa a próxima.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.chefe ? `<button class="b" data-a="seguir">Próximo ponto</button>${mesa.solo ? '' : '<p class="nota">Ou espere: ele começa sozinho já já.</p>'}` : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
 }
 function tocarEfeitos(v) {
   if (!v.fx || v.fx.id === fxVisto) return; const pular = fxVisto === -1; fxVisto = v.fx.id; if (pular) return;
@@ -313,8 +319,10 @@ function tocarEfeitos(v) {
     if (f.k === 'gato') t.sub = dd === nos ? '4 a 0 para nós' : '4 a 0 para eles';
     if (f.k === 'tempo') { Som.toca('tempo'); aviso(f.l === meuLugar() ? 'Seu tempo acabou: caiu uma carta aleatória.' : `Acabou o tempo de ${quem}.`); continue; }
     if (f.k === 'troca') { Som.toca('recolhe'); aviso(`${quem} trocou o 2 ${pelaCarta(f.c || v.trocou.c)}.`); continue; }
-    if (/^rele/.test(f.k) && f.l === meuLugar()) marcar({ rele: 1 });
-    if (/^campeao$|^gato$|Gato$/.test(f.k)) { t.ganhou = v.campeao === nos; marcar({ j: 1, v: t.ganhou ? 1 : 0, gato: t.ganhou && v.gato ? 1 : 0 }); }
+    if (/^rele/.test(f.k) && f.l === meuLugar()) anotar({ rele: 1, fundo: /Fundo/.test(f.k) ? 1 : 0, copas: /FundoCopas/.test(f.k) ? 1 : 0 });
+    if (f.k === 'rodou' && f.l === meuLugar()) anotar({ rodou: 1 }); if (f.k === 'capote' && dd === nos) anotar({ capote: 1 });
+    if (/^campeao$|^gato$|Gato$/.test(f.k)) { t.ganhou = v.campeao === nos; 
+      const g = t.ganhou ? 1 : 0, x = v.lugares[(meuLugar() + 2) % 4]; anotar({ j: 1, v: g, seq: g, ini: g, melhor: g, gato: g && v.gato ? 1 : 0, par: { [x.robo ? 'robo_' + x.nome : x.uid]: { n: x.nome.slice(0, 14) + (x.robo ? ' (robô)' : ''), j: 1, v: g } } }); }
     if (f.k === 'cartas') { G2.emb = [-1, 0]; if (Math.max(...v.placar) === 3) Efeitos.toca('decisivo', { sub: v.placar[0] === v.placar[1] ? '3 a 3' : v.placar[nos] === 3 ? 'Falta 1 para nós' : 'Falta 1 para eles' }); }
     if (f.k === 'recolhe') {
       const ganho = v.ultima.cartas.reduce((s, j) => s + Motor.pts(j.c), 0), q = rel(f.l), cl = dd === nos ? 'd0' : 'd1';
@@ -322,6 +330,7 @@ function tocarEfeitos(v) {
       const e = G2.emb || (G2.emb = [-1, 0]); if (e[0] === dd) e[1]++; else G2.emb = [dd, 1];
       if ([4, 6, 8].includes(G2.emb[1])) Efeitos.toca('embalo', { n: G2.emb[1], sub: dd === nos ? 'Rodadas nossas' : 'Rodadas deles' });
     }
+    if (f.k === 'inicio') { G2.ganhas = []; if (v.rev === v.partida) aviso(`Duplas trocadas: agora você joga com ${nomeDe((meuLugar() + 2) % 4)}.`); }
     if (f.k === 'inicio') { Som.toca(f.k === 'inicio' ? 'embaralha' : 'cartas'); continue; }
     if (['fimMao', 'recolhe', 'carta', 'cartas'].includes(f.k)) Som.toca(f.k); else { if (/^cortar|^encart|^rele/.test(f.k)) Efeitos.toca('espera'); Efeitos.toca(f.k, t); }
   }
@@ -446,7 +455,8 @@ async function telaCheia() {
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.bTela').forEach(b => b.textContent = txTela()));
 const desenharCapa = () => { $('capa').innerHTML = ['Kp', '7c', 'Ac', 'Qe'].map(c => carta(c)).join('') + '<h1>Bisca</h1>'; };
 // item que ainda não é seu abre a compra, e fechar volta para onde você estava
-const naoTem = b => { const id = b.dataset.item; if (!id || Conta.tem(id)) return false; naLoja = id; abrir('comprar', janela && janela !== 'comprar' ? janela : ''); return true; };
+const naoTem = b => { const id = b.dataset.item; if (!id || Conta.tem(id)) return false; naLoja = id; abrir(conquistaDe(id) ? 'conquista' : 'comprar', janela && janela !== 'comprar' ? janela : ''); return true; };
+const querem = v => (v.quer || []).filter(l => v.lugares[l] && !v.lugares[l].robo).map(nomeDe);
 Conta.aoMudar = () => {
   aparencia(); marcarPosse(); if (janela === 'comprar' && !$('janela').querySelector('button:disabled[data-a=pagar]')) abrir('comprar', $('janela').dataset.de);
   if (mesa) { if (mesa.v) { atualizar(); mesa.conferirMoedas?.(); } }
@@ -466,14 +476,17 @@ const ACOES = {
   async socorro(b) { b.disabled = true; if (await Conta.pedirSocorro()) { Som.toca('moeda'); aviso(`+${MOEDAS.socorro} moedas de socorro. Boa sorte!`); } else { aviso('Não deu para pegar as moedas agora.'); if (b.isConnected) b.disabled = false; } },
   async pagar(b) { const id = naLoja; b.disabled = true; b.textContent = 'Comprando...'; const ok = await Conta.comprar(id); if (!ok) { aviso('A compra não passou. Suas moedas continuam com você.'); if (janela === 'comprar') abrir('comprar', $('janela').dataset.de); return; }
     Loja.guardar({ b: 'estilo', v: 'verso', f: 'fundo' }[id[0]], id.slice(2)); if (id[0] === 'b') Loja.guardar('verso', ''); Som.toca('moeda'); aviso(`Comprado: ${nomeItem(id)}.`); aparencia(); marcarPosse(); if (janela === 'comprar') fechar(); if (!mesa) desenharCapa(); else if (mesa.v.fase !== 'lobby') desenharJogo(); },
+  perfil: () => abrir('perfil'), conq(b) { naLoja = 'b_' + b.dataset.k; abrir('conquista', janela || ''); },
+  usarconq(b) { const k = b.dataset.k; if (!Perfil.tem(k)) return; Loja.guardar('estilo', k); Loja.guardar('verso', ''); Som.toca('carta'); aviso(`Usando o baralho ${Baralhos.E[k].nome}.`); marcarPosse(); if (janela === 'conquista') fechar(); else { b.disabled = true; b.textContent = 'Em uso'; } if (!mesa) desenharCapa(); else if (mesa.v.fase !== 'lobby') desenharJogo(); },
+  revanche() { if (mesa.chefe) return ACOES.comecar(null, 'revanche'); if (mesa.enviar({ t: 'revanche' })) aviso('Pedido de revanche enviado.'); },
   modo(b) { const q = b.dataset.k === '1'; if (q && semNet()) return aviso('Sem internet, só dá para jogar o modo normal.'); if (q && !Conta.logado) return aviso('Entre com o Google para jogar apostado.'); mesa.enviar({ t: 'op', k: 'aposta', v: q }); },
-  comecar() {
+  comecar(b, t = 'comecar') {
     const v = mesa.v; if (v.op.aposta && Conta.ligada) {
       if (semNet()) return aviso('Sem internet, só dá para jogar o modo normal.');
       const sem = v.lugares.filter(x => x && !x.robo && (x.uid === mesa.uid ? !Conta.podeApostar() : !mesa.jog[x.uid]?.tem)).map(x => x.uid === mesa.uid ? 'você' : x.nome);
       if (sem.length) return aviso(`Sem moedas para a entrada: ${sem.join(', ')}. Troque para o modo normal ou espere.`);
     }
-    mesa.enviar({ t: 'comecar' });
+    mesa.enviar({ t });
   },
   acabar: () => abrir('acabar', 'pausa'), acabarja() { const outros = mesa.v.lugares.some(x => x && !x.robo && x.uid !== mesa.uid); $('janela').dataset.de = ''; fechar(); mesa.enviar({ t: 'acabar' }); if (outros) aviso('Pedido enviado. Esperando a resposta dos outros.'); },
   acabarSim() { $('pedido').hidden = true; mesa.enviar({ t: 'acabarOk', v: true }); }, acabarNao() { $('pedido').hidden = true; mesa.enviar({ t: 'acabarOk', v: false }); },
@@ -520,6 +533,6 @@ $('janela').addEventListener('click', ev => { if (ev.target === $('janela')) fec
 addEventListener('resize', () => { if (mesa && mesa.v && mesa.v.fase !== 'lobby') desenharJogo(); });
 let trava; const acordada = async () => { try { if (mesa && !document.hidden && navigator.wakeLock) trava = await navigator.wakeLock.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', acordada); document.addEventListener('visibilitychange', () => { if (document.hidden && mesa && mesa.solo && !janela && !$('jogo').hidden) abrir('pausa'); }); document.addEventListener('click', () => { if (!trava || trava.released) acordada(); });
-aparencia(); desenharInicio(); Conta.verificar();
+Perfil.herdar(); aparencia(); desenharInicio(); Conta.verificar();
 // a internet voltou: termina de ligar a conta e recebe o que ficou pendente
-addEventListener('online', () => { if (Conta.pronta) Conta.receber(); else Conta.verificar(); });
+addEventListener('online', () => { if (Conta.pronta) { Conta.receber(); Perfil.mandar(); } else Conta.verificar(); });

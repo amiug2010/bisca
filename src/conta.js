@@ -1,5 +1,5 @@
 // ===== CONTA: login com o Google, moedas e compras =====
-// contas/UID  { moedas, dia, itens:{b_pixel:true}, jogo:{id,em,pago}, op, x, p }   quem confere os valores são as regras do banco
+// contas/UID  { moedas, dia, itens:{b_pixel:true}, jogo:{id,em,pago}, perfil, op, x, p }   quem confere os valores são as regras do banco
 const Conta = {
   d: null, user: null, pronta: false, dif: 0,
   get ligada() { const o = (window.BISCA_OPCOES || {}).conta; return !!Fire.cfg() && (o ?? Loja.d.conta === 1); },
@@ -8,7 +8,7 @@ const Conta = {
   get dados() { return this.d || this.guardada; },
   get moedas() { return this.dados ? this.dados.moedas : 0; },
   // o verso já vem com o baralho; comprado antes, avulso, ele é descontado do preço do baralho
-  tem(id) { const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
+  tem(id) { if (conquistaDe(id)) return Perfil.tem(id.slice(2)); const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
   desconto(id) { return id[0] === 'b' && this.logado && this.dados?.itens?.['v_' + id.slice(2)] ? PRECOS['v_' + id.slice(2)] : 0; },
   custo(id) { return PRECOS[id] - this.desconto(id); },
   agora() { return Date.now() + this.dif; },
@@ -34,13 +34,13 @@ const Conta = {
     })().catch(e => { this.prep = null; throw e; });
   },
   trocou(u) {
-    this.parar?.(); this.parar = null; this.pronta = true; this.user = u && u.providerData?.some(p => p.providerId === 'google.com') ? u : null; this.d = null;
+    this.parar?.(); this.parar = null; this.entrei = null; this.pronta = true; this.user = u && u.providerData?.some(p => p.providerId === 'google.com') ? u : null; this.d = null;
     if (!this.user) { Loja.guardar('cofre', null); return this.aoMudar(); }
     const c = Loja.d.cofre; if (c && c.uid === u.uid) this.d = { ...c }; else Loja.guardar('cofre', null);
     if (!Loja.nome && u.displayName) Loja.guardar('nome', u.displayName.split(' ')[0].slice(0, 14));
     this.parar = Fire.D.onValue(this.r(), s => {
       const v = s.val(); if (!v) { if (!this.criando) { this.criando = true; this.fazer({ op: 'criar', moedas: MOEDAS.inicio, dia: Fire.D.serverTimestamp() }).then(ok => { this.criando = false; if (!ok) this.falha = true, this.aoMudar(); }); } return; }
-      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null }); this.receber(); this.aoMudar();
+      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); } this.receber(); this.aoMudar();
     }, e => { console.warn('conta', e.message); this.falha = true; this.aoMudar(); });
     this.aoMudar();
   },
@@ -57,7 +57,7 @@ const Conta = {
   async sair() { Loja.guardar('cofre', null); await Fire.A.signOut(Fire.auth); },
   pegarDia() { return this.podeDia ? this.fazer({ op: 'dia', moedas: this.d.moedas + MOEDAS.dia, dia: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   pedirSocorro() { return this.podeSocorro ? this.fazer({ op: 'socorro', moedas: this.d.moedas + MOEDAS.socorro, socorro: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
-  comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
+  comprar(id) { return this.d && PRECOS[id] && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
   podeApostar() { return !!this.d && this.d.moedas >= MOEDAS.entrada; },
   apostou(m) { return !!(m && m.v && m.v.partida && this.d?.jogo?.id === m.v.partida); },
   // paga a entrada quando a partida apostada começa e recebe o prêmio quando ela acaba

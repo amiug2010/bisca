@@ -51,8 +51,7 @@ button{cursor:pointer;border:0;background:none;touch-action:manipulation}
 .capa .c{position:absolute;left:50%;top:7cqh;width:min(34vw,150px,58cqh)}
 .capa .c:nth-child(1){transform:translateX(-111%) rotate(-17deg)}.capa .c:nth-child(2){transform:translateX(-71%) rotate(-6deg)}.capa .c:nth-child(3){transform:translateX(-29%) rotate(6deg)}.capa .c:nth-child(4){transform:translateX(11%) rotate(17deg)}
 @media (max-height:700px){#entrada{padding:13px 14px;gap:8px}#entrada .b,#entrada .campo{min-height:45px;padding-block:6px}#inicio .lk{min-height:38px;padding-block:4px}#inicio label{margin-bottom:3px}}
-@media (max-height:600px){.marcas{display:none}}
-@media (max-height:500px) and (orientation:landscape){#inicio .meio{max-width:860px;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:1fr auto;align-content:center}#inicio .meio>.capa{min-height:0;height:100%}#inicio .capa h1{font-size:min(15vw,62cqh)}#inicio .capa .c{width:min(15vw,56cqh);top:12cqh}#inicio .capa h1{bottom:12cqh}#entrada>[data-a=criar]{grid-column:1/-1}.marcas{display:none}#entrada{grid-row:1/3;grid-column:2;align-self:center;grid-template-columns:1fr 1fr}#entrada>:not(button){grid-column:1/-1}}
+@media (max-height:500px) and (orientation:landscape){#inicio .meio{max-width:860px;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:1fr auto;align-content:center}#inicio .meio>.capa{min-height:0;height:100%}#inicio .capa h1{font-size:min(15vw,62cqh)}#inicio .capa .c{width:min(15vw,56cqh);top:12cqh}#inicio .capa h1{bottom:12cqh}#entrada>[data-a=criar],#entrada>[data-a=treino]{grid-column:1/-1}#entrada{grid-row:1/3;grid-column:2;align-self:center;grid-template-columns:1fr 1fr}#entrada>:not(button){grid-column:1/-1}}
 .campo{width:100%;min-height:50px;border-radius:14px;border:2px solid var(--linha);background:var(--painel2);padding:8px 14px;font-size:17px;font-weight:700}
 .campo::placeholder{color:var(--fraco);opacity:1;font-weight:500}
 .dupla{display:grid;grid-template-columns:1fr auto;gap:10px}.pilha{display:grid;gap:10px}.linha{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
@@ -106,7 +105,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 /* brilho da vez e gestos */
 #aura{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 38px 2px color-mix(in srgb,var(--botao) 34%,#0000)}#aura.on{opacity:1}
 #perigo{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:inset 0 0 70px 10px #ff2a3c}#perigo.on{animation:perigo .9s infinite}@keyframes perigo{0%,100%{opacity:.22}18%{opacity:.75}36%{opacity:.3}52%{opacity:.62}}
-.flut{position:absolute;left:0;top:0;font:400 40px/1 Shrikhand,Georgia,serif;color:var(--cor);paint-order:stroke;-webkit-text-stroke:7px #14172b;will-change:transform}.marcas{text-align:center}
+.flut{position:absolute;left:0;top:0;font:400 40px/1 Shrikhand,Georgia,serif;color:var(--cor);paint-order:stroke;-webkit-text-stroke:7px #14172b;will-change:transform}
 .semfx #perigo.on{animation:none;opacity:.3}.semfx .faixa{animation:none;transform:none}.semfx .faixa b{animation:none}.semfx .avesso .np{animation:none!important}.semfx .avesso .np:first-child{opacity:.35}.semfx .vira .c{animation:none}.semfx #aura{transition:none}
 #sob,#gestos{position:absolute;inset:0;pointer-events:none;overflow:hidden}#sob{z-index:1}#gestos{z-index:12}#sob svg,#gestos svg{position:absolute;left:0;top:0;overflow:visible}
 .parc.chama #parcBt,.parc.aberto #parcBt{background:var(--botao);color:var(--botaoInk);box-shadow:none}.parc.aberto #parcBt:not(.pronto){opacity:.7}
@@ -159,6 +158,16 @@ input[type=range]{width:100%;height:32px;accent-color:var(--botao);margin:0}
 
 /* app */
 .noapp #baixar,.noapp .bTela{display:none}#inicio .linha{white-space:nowrap;gap:clamp(2px,2vw,22px);flex-wrap:nowrap}@media (max-width:380px){#inicio .lk{font-size:15px}}@media (max-width:335px){#inicio .lk{font-size:13.500px}}.passos{padding-left:22px;display:grid;gap:8px}
+
+/* perfil e conquistas */
+.meia{display:grid;grid-template-columns:1fr 1fr;gap:10px}.meia .b{padding-inline:8px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;text-align:center;font-size:14px;line-height:1.2}.trio div{background:var(--painel2);border-radius:14px;padding:10px 6px}.trio b{display:block;font:400 34px/1.1 Shrikhand,Georgia,serif}
+.pars{margin:0;padding:0;list-style:none;display:grid;gap:4px}.pars li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--linha)}.pars li:first-child b{font-size:20px}.pars span{font-variant-numeric:tabular-nums}
+.conta b{font-variant-numeric:tabular-nums}
+.conqs{display:grid;gap:8px;margin-top:10px}.conqs button{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:14px;background:var(--painel2);line-height:1.25}.conqs small{display:block;font-size:14px;color:var(--fraco)}.conqs em{font-style:normal;font-weight:800;font-size:14px}.conqs .feita{box-shadow:inset 0 0 0 3px var(--botao)}
+.conqs [data-m],.conqs button>span:first-child,.ganhou>span{display:flex;min-height:62px}.conqs button:not(.feita)>span:first-child{opacity:.55}.conqs .c,.ganhou .c{width:44px;flex:none}.conqs .c+.c,.ganhou .c+.c{margin-left:-15px;transform:rotate(8deg)}.conqs .c:first-child,.ganhou .c:first-child{transform:rotate(-6deg)}
+.barra{display:block;height:8px;border-radius:8px;margin:7px 0 3px;background:linear-gradient(90deg,var(--botao) calc(var(--p)*100%),var(--linha) 0)}
+.ganhou{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:14px;box-shadow:inset 0 0 0 3px var(--botao)}.ganhou small{display:block;font-size:14px;line-height:1.25;margin-bottom:8px}.ganhou .b{min-height:44px;padding:6px 16px}
 
 </style>
 </head>
@@ -828,6 +837,115 @@ const Baralhos = (() => {
   seu('classico'); avulso(normais, ['marescuro']); seu('pixel'); seu('noite'); avulso(amarelos, ['solescuro']); Object.keys(E).forEach(k => V[k] || seu(k));
 })();
 
+// ===== BARALHOS DAS CONQUISTAS: não se compram, só se ganham (veja CONQUISTAS em perfil.js) =====
+(() => {
+  const { E, V, naipe, giroH, giro, pips, cantos, POS, verm } = Baralhos, SANS = 'Figtree,system-ui,sans-serif', LETRA = 'Shrikhand,Georgia,serif', SLAB = "Rockwell,'Roboto Slab','Noto Serif',Georgia,serif";
+  const vezes = (n, f) => [...Array(n)].map((_, i) => f(i)).join(''), f1 = n => +n.toFixed(1);
+  const p = (d, cor, l = '', w = 1.6) => `<path d="${d}" fill="${cor}"${l ? ` stroke="${l}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"` : ''}/>`;
+  const traco = (d, l, w = 1.6) => p(d, 'none', l, w), bola = (x, y, r, cor, l, w = 1.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${cor}"${l ? ` stroke="${l}" stroke-width="${w}"` : ''}/>`;
+  const ovo = (x, y, a, b, cor, l, w = 1.6) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${cor}"${l ? ` stroke="${l}" stroke-width="${w}"` : ''}/>`;
+  const em = (x, y, s, g, a = 0) => `<g transform="translate(${x} ${y}) scale(${s}) rotate(${a})">${g}</g>`;
+  // quem é quem: coroa no rei, tiara na dama, boné no valete
+  const coroa = (x, y, s, cor, l, j) => em(x, y, s, p('M-16 0L-19-17-9-9 0-22 9-9 19-17 16 0Z', cor, l) + p('M-16 0H16V5H-16Z', cor, l) + bola(-19, -18, 2.4, j, l, 1.2) + bola(0, -23, 2.8, j, l, 1.2) + bola(19, -18, 2.4, j, l, 1.2));
+  const tiara = (x, y, s, cor, l, j) => em(x, y, s, p('M-17 3Q-14-6-7-6Q-5-15 0-19 5-15 7-6 14-6 17 3 0-3-17 3Z', cor, l) + bola(0, -9, 3.2, j, l, 1.2) + bola(-10, -2.5, 1.7, j) + bola(10, -2.5, 1.7, j));
+  const bone = (x, y, s, cor, l, aba) => em(x, y, s, p('M-17 2C-18-16-8-20 0-20 8-20 18-16 17 2Z', cor, l) + p('M-17 2C-6-3 8-3 17 2 25 2 30 5 30 8 16 4 0 4-17 6Z', aba, l) + bola(0, -20, 2, aba, l, 1.2));
+  const cena = (o, v, n, c) => (v === 'A' ? o.as(n, c) : POS[v] ? pips(v, n, c, .88) : o.fig(v, n, c));
+  const novo = (k, o) => { E[k] = { ...o, face(v, n) { const c = this.cor(n); return (o.fundo ? o.fundo(v, n) : '') + cena(o, v, n, c) + cantos(v, n, c, o.letra, o.tam || 18).replaceAll('font-weight="800"', `font-weight="${o.letra === LETRA ? 400 : 800}"`); } }; V[k] = { nome: o.nome, borda: o.borda, verso: o.verso }; };
+
+  // ---------- CIRCUITO: robôs ----------
+  const VD = '#0c3a2d', VD2 = '#15543f', COBRE = '#ff9a5c', MENTA = '#d3f7e4', CH = '#10151a';
+  const trilhas = giro(traco('M22 4V14L28 20V30M34 4V10M78 4V16L72 22M96 48H90L86 52V64M96 60H91M4 60H9L14 66V78', VD2, 1.8) + bola(28, 32, 2, 'none', VD2) + bola(72, 24, 2, 'none', VD2) + bola(34, 12, 1.8, 'none', VD2) + bola(86, 66, 2, 'none', VD2));
+  novo('circuito', { nome: 'Circuito', papel: VD, borda: '#2f8a68', letra: SANS, cor: n => verm(n) ? COBRE : MENTA, fundo: () => trilhas,
+    as: (n, c) => vezes(6, i => giroH(p(`M20 ${45 + i * 9}H30V${49 + i * 9}H20Z`, '#c9ced6')) + p(`M${31 + i * 7} 35H${35 + i * 7}V44H${31 + i * 7}ZM${31 + i * 7} 96H${35 + i * 7}V105H${31 + i * 7}Z`, '#c9ced6')) + `<rect x="27" y="41" width="46" height="58" rx="4" fill="${CH}" stroke="${c}" stroke-width="1.6"/>` + bola(33, 47, 1.8, c) + naipe(n, 50, 71, 1.6, c),
+    fig(v, n, c) { const m = verm(n) ? ['#ffd2b0', '#f08a4b', '#a9501f'] : ['#eefbf5', '#a7d9c4', '#4d8f78'];
+      let g = p('M30 116V100Q30 92 38 92H62Q70 92 70 100V116Z', m[1], CH) + giroH(p('M30 98L20 104V115H27V107L31 105Z', m[2], CH)) + `<rect x="39" y="97" width="22" height="15" rx="3" fill="${CH}"/>` + naipe(n, 50, 104.500, .52, c) + p('M44 84H56V92H44Z', m[2], CH) + traco('M44 88H56', CH, 1.2);
+      g += giroH(p('M27 58H22V72H27Z', m[2], CH)) + (v === 'J' ? `<rect x="27" y="46" width="46" height="38" rx="17" fill="${m[0]}" stroke="${CH}" stroke-width="1.6"/>` : `<rect x="27" y="45" width="46" height="40" rx="${v === 'K' ? 5 : 12}" fill="${m[0]}" stroke="${CH}" stroke-width="1.6"/>`);
+      g += `<rect x="32" y="54" width="36" height="${v === 'J' ? 14 : 16}" rx="${v === 'K' ? 3 : 7}" fill="${CH}"/>`;
+      g += v === 'K' ? p('M37 58H45V66H37ZM55 58H63V66H55Z', c) + traco('M35 51.500L46 53.500M65 51.500L54 53.500', CH, 2.2) + p('M36 74H64V81H36Z', CH) + traco('M40 74V81M45 74V81M50 74V81M55 74V81M60 74V81', m[0], 1.4)
+        : v === 'Q' ? bola(41, 62, 4.6, c) + bola(59, 62, 4.6, c) + bola(42.500, 60.500, 1.4, '#fff') + bola(60.500, 60.500, 1.4, '#fff') + giroH(traco('M34 55L31 51.500M37.500 53.500L36 49.500', CH, 1.5)) + p('M45 76Q50 73 55 76 50 82 45 76Z', '#e0495a', CH, 1.2)
+          : traco('M37 63Q41 57 45 63M55 63Q59 57 63 63', c, 2.4) + traco('M42 74Q50 81 58 74', CH, 2);
+      g += v === 'K' ? coroa(50, 40, .95, '#ffcf3f', CH, '#e0495a') : v === 'Q' ? tiara(50, 44, 1, '#ffcf3f', CH, '#6fe0ff') : traco('M50 46V32', CH, 2.4) + bola(50, 29, 4.600, '#ffcf3f', CH) + traco('M41 27Q38 30 41 34M59 27Q62 30 59 34', c, 1.6);
+      return g; },
+    verso: () => p('M0 0H100V140H0Z', VD) + `<rect x="6" y="6" width="88" height="128" rx="5" fill="none" stroke="${COBRE}" stroke-width="1.6"/>` + giro(giroH(vezes(5, i => traco(`M${46 - i * 7} 48V${40 - i * 3}L${40 - i * 7} ${34 - i * 3}V${13 + (i % 2) * 5}`, i % 2 ? '#2f8a68' : COBRE, 1.8) + bola(40 - i * 7, 12 + (i % 2) * 5, 2.200, VD, i % 2 ? '#2f8a68' : COBRE)) + vezes(3, i => traco(`M26 ${54 + i * 8}H${17 - (i % 2) * 3}`, i % 2 ? '#2f8a68' : COBRE, 1.800) + bola(15 - (i % 2) * 3, 54 + i * 8, 2, VD, COBRE)))) + `<rect x="25" y="45" width="50" height="50" rx="5" fill="${CH}" stroke="${COBRE}" stroke-width="1.8"/>` + `<rect x="33" y="57" width="34" height="19" rx="8" fill="#1d2b2b"/>` + traco('M38 69Q42 61 46 69M54 69Q58 61 62 69', '#6ff0b8', 2.600) + traco('M41 83Q50 90 59 83', COBRE, 2.200) + bola(31, 51, 1.8, COBRE) + bola(69, 51, 1.8, COBRE) });
+
+  // ---------- ESPAÇO ----------
+  const CEU = '#15113a', CEU2 = '#2a2263', ROSA = '#ff86bd', GELO = '#a4ecff', NO = '#0b0824';
+  const estrela = (x, y, r, c) => p(`M${x} ${f1(y - r)}Q${x} ${y} ${f1(x + r)} ${y} ${x} ${y} ${x} ${f1(y + r)} ${x} ${y} ${f1(x - r)} ${y} ${x} ${y} ${x} ${f1(y - r)}Z`, c);
+  const ceu = [[24, 12, 1], [80, 9, 1.300], [91, 38, .9], [18, 52, 1.200], [83, 60, .8], [8, 88, 1], [50, 50, .8], [90, 82, 1.300], [20, 100, .8], [40, 88, .9], [66, 126, 1.100], [30, 130, .9], [58, 12, .8], [73, 92, 1]].map(([x, y, r]) => bola(x, y, r, '#6d62c4')).join('') + estrela(85, 24, 4, '#6d62c4') + estrela(15, 118, 4, '#6d62c4');
+  const anel = (x, y, s, cor, a, n) => em(x, y, s, traco('M-15 3C-32 10-36 15-30 16-20 18 14 6 28-7 34-13 28-15 15-9', a, 3.400) + bola(0, 0, 17, cor, NO, 1.600) + p('M-15.500-7Q0-3 15.500-7L16.800-2Q0 2-16.800-2ZM-15 8Q0 12 15 8L12 12Q0 15-12 12Z', n) + traco('M-31 15C-20 18 14 6 28-7', a, 3.400));
+  novo('espaco', { nome: 'Espaço', papel: CEU, borda: '#5b50b8', letra: SANS, cor: n => verm(n) ? ROSA : GELO, fundo: () => ceu,
+    as: (n, c) => traco('M50 34A36 36 0 1 1 49.900 34', CEU2, 1.600) + `<g transform="rotate(-20 50 70)">${ovo(50, 70, 39, 11, 'none', '#ffd166', 3)}</g>` + bola(50, 70, 25, c) + p('M26.500 62A25 25 0 0 1 73.500 62Q50 54 26.500 62Z', '#fff', '', 0).replace('/>', ' opacity=".35"/>') + naipe(n, 50, 71, 1.350, CEU) + `<g transform="rotate(-20 50 70)">${traco('M11.500 72C14 84 86 84 88.500 72', '#ffd166', 3)}</g>` + bola(80, 40, 4, '#ffd166') + bola(22, 101, 3, c),
+    fig(v, n, c) {
+      if (v === 'J') return p('M24 118C24 98 34 93 50 93 66 93 76 98 76 118Z', '#eef1fb', NO) + p('M39 101H61V115H39Z', c, NO) + naipe(n, 50, 108, .5, CEU) + giroH(traco('M31 103V117', '#9aa3c9', 1.800)) + bola(50, 65, 30, '#eef1fb', NO) + giroH(p('M21 58H17V72H21Z', '#ff9f43', NO)) + ovo(50, 66, 23, 20, '#241a5e', NO) + bola(50, 68, 15.500, '#f3c79c') + p('M35 66C34 52 44 50 50 51 56 50 66 52 65 66 60 58 42 60 35 66Z', '#5a321c') + bola(44.500, 68, 2.200, NO) + bola(55.500, 68, 2.200, NO) + traco('M44 75Q50 80 56 75', NO, 1.800) + p('M33 58Q38 49 47 48L44 52Q38 53 35 61Z', '#fff').replace('/>', ' opacity=".55"/>') + traco('M68 42L74 31', NO, 1.800) + bola(75, 29, 3, '#ff5d5d', NO, 1.200);
+      const q = v === 'Q', m = q ? ['#c9a2ff', '#8d5ee0'] : ['#a5ea6b', '#5fae35'];
+      let g = p(q ? 'M22 118C28 98 38 96 50 96 62 96 72 98 78 118Z' : 'M20 118C20 98 34 94 50 94 66 94 80 98 80 118Z', q ? '#ff86bd' : '#ffd166', NO) + p('M40 94L50 112 60 94Z', '#fff', NO) + naipe(n, 50, 101, .46, verm(n) ? '#e0337f' : '#2b63b5') + p('M45 86H55V95H45Z', m[1], NO);
+      g += giroH(traco(q ? 'M36 47Q26 40 22 30' : 'M34 50Q24 46 19 36', NO, 4) + traco(q ? 'M36 47Q26 40 22 30' : 'M34 50Q24 46 19 36', m[0], 1.800) + bola(q ? 22 : 19, q ? 29 : 35, 4, m[0], NO));
+      g += p('M50 41C30 41 24 54 27 66 30 80 42 90 50 90 58 90 70 80 73 66 76 54 70 41 50 41Z', m[0], NO);
+      g += giroH(p('M31 62C36 58 46 64 47 74 38 76 31 72 31 62Z', NO) + ovo(36.500, 65.500, 2.400, 1.800, '#fff')) + (q ? giroH(traco('M31 62L27 60M33 60L30 56.500', NO, 1.600)) + p('M45.500 81.500Q50 78.500 54.500 81.500 50 86 45.500 81.500Z', '#e0337f') : traco('M44 82Q50 86 56 82', NO, 1.800)) + giroH(bola(34, 53, 2, m[1]) + bola(39, 49.500, 1.300, m[1]));
+      return g + (q ? tiara(50, 43, 1, '#ffd166', NO, '#ff86bd') : coroa(50, 42, .95, '#ffd166', NO, '#ff5d5d')); },
+    verso: () => p('M0 0H100V140H0Z', CEU) + `<rect x="6" y="6" width="88" height="128" rx="5" fill="${NO}" stroke="${GELO}" stroke-width="1.400"/>` + vezes(46, i => bola(f1(10 + (i * 37.700) % 80), f1(10 + (i * 53.300) % 120), f1(.5 + (i % 4) * .25), i % 5 ? '#8f86e8' : '#fff')) + estrela(24, 28, 6, '#fff') + estrela(76, 112, 6, '#fff') + estrela(80, 48, 4, ROSA) + estrela(20, 92, 4, ROSA) + anel(50, 70, 1.250, ROSA, '#ffd166', '#e0569a') + em(74, 26, .8, p('M0-15C8-8 8 4 5 10H-5C-8 4-8-8 0-15Z', '#eef1fb', NO) + bola(0, -3, 3, GELO, NO, 1.200) + p('M-5 4L-11 12-5 10ZM5 4L11 12 5 10Z', '#ff5d5d', NO, 1.200) + p('M-3 11L0 21 3 11Z', '#ffd166'), 35) + em(26, 114, .8, bola(0, 0, 10, '#a4ecff', NO) + bola(-3, -3, 2.200, '#6dc3de') + bola(4, 2, 1.700, '#6dc3de') + bola(-1, 5, 1.300, '#6dc3de')) });
+
+  // ---------- ASSOMBRADO: a capa do capote ----------
+  const NT = '#24152f', NT2 = '#3b2450', SANG = '#ff6257', OSSO = '#eadcf7', LAR = '#ffab3d', PR = '#130a1b';
+  const morcego = (x, y, s, c, a = 0) => em(x, y, s, p('M0-3L-2.500-7-3.500-3C-8-9-15-9-20-5-16-4-15 0-15 4-12 1-8 2-7 6-4 3-2 5 0 9 2 5 4 3 7 6 8 2 12 1 15 4 15 0 16-4 20-5 15-9 8-9 3.500-3L2.500-7Z', c), a);
+  const teia = giro(traco('M96 22Q88 21 84 16 79 12 78 4M96 34Q80 33 74 26 67 20 66 4M97 3L70 30M97 3L82 40M97 3L60 18', NT2, 1.300));
+  novo('assombrado', { nome: 'Assombrado', papel: NT, borda: '#6a4688', letra: LETRA, tam: 17, cor: n => verm(n) ? SANG : OSSO, fundo: () => teia,
+    as: (n, c) => bola(50, 70, 31, LAR) + bola(39, 56, 4, '#f08f1f') + bola(63, 87, 5, '#f08f1f') + bola(66, 54, 2.500, '#f08f1f') + bola(36, 84, 2.500, '#f08f1f') + naipe(n, 50, 71, 1.800, NT) + morcego(27, 42, .85, c, -12) + morcego(75, 100, .85, c, 10) + morcego(72, 37, .55, c, 14),
+    fig(v, n, c) {
+      if (v === 'K') return p('M14 118C18 100 22 92 22 74L38 92 50 100 62 92 78 74C78 92 82 100 86 118Z', PR, OSSO, 1.200) + p('M22 74L40 88 34 118H24C27 104 25 90 22 74ZM78 74L60 88 66 118H76C73 104 75 90 78 74Z', '#d6293a') + p('M42 92L50 98 58 92 60 118H40Z', '#fff', PR, 1.200) + p('M41 96L50 101 59 96V106L50 101 41 106Z', '#d6293a', PR, 1.200) + naipe(n, 50, 112, .42, verm(n) ? '#d6293a' : PR)
+        + giroH(p('M31 60L24 52 27 68Z', '#d9cfe6', PR)) + p('M50 38C34 38 29 48 30 62 31 78 42 90 50 90 58 90 69 78 70 62 71 48 66 38 50 38Z', '#e9e2f1', PR) + p('M29 62C26 40 38 33 50 33 62 33 74 40 71 62 69 54 65 50 60 48L50 58 40 48C35 50 31 54 29 62Z', PR) + giroH(traco('M35 60L46 63', PR, 2.400) + ovo(41, 67, 4, 3.200, '#fff', PR, 1.200) + bola(41.500, 67, 1.900, '#d6293a')) + traco('M50 68L48 74H51', '#a898bd', 1.300) + p('M41 78Q50 83 59 78 57 85 50 85 43 85 41 78Z', '#7a1523', PR, 1.200) + p('M44 79.500L45.500 84 47 80.300ZM53 80.300L54.500 84 56 79.500Z', '#fff') + coroa(50, 34, .82, LAR, PR, '#d6293a');
+      if (v === 'Q') return p('M24 118C26 100 36 95 50 95 64 95 74 100 76 118Z', '#6b3fa0', PR) + p('M41 96L50 108 59 96Z', '#a7d977', PR) + naipe(n, 50, 113, .42, c) + giroH(p('M34 54C24 64 24 84 20 100 28 104 34 100 38 92Z', verm(n) ? '#ff7a2f' : '#b79bd6', PR)) + p('M50 46C36 46 32 56 33 68 34 82 44 91 50 91 56 91 66 82 67 68 68 56 64 46 50 46Z', '#a7d977', PR) + giroH(ovo(42, 67, 4.200, 4.600, '#fff', PR, 1.200) + bola(42.500, 67.500, 2.300, '#6b3fa0') + traco('M37 64L33.500 62M39 62L37 59', PR, 1.500)) + p('M50 68Q56 76 49 77', 'none', '#6a9c3d', 1.500) + bola(60, 79, 1.500, '#5a8a30') + p('M43 82Q50 78.500 57 82 50 88 43 82Z', '#d6293a', PR, 1.200) + p('M18 56C30 47 70 47 82 56 70 62 30 62 18 56Z', PR, OSSO, 1.200) + p('M32 52C36 40 40 28 56 17 54 25 60 30 60 34 64 40 66 46 68 52 56 56 44 56 32 52Z', PR, OSSO, 1.200) + p('M33.500 47Q50 52 66.500 47L68 52Q50 58 32 52Z', LAR) + p('M46 47.500H54V54.500H46Z', 'none', '#fff3c4', 1.800);
+      return p('M50 36C32 36 26 52 26 70V116L34 108 42 117 50 109 58 117 66 108 74 116V70C74 52 68 36 50 36Z', '#f5effa', PR) + p('M66 42C73 50 74 60 74 70V116L67 109C70 90 70 60 66 42Z', '#d3c4e4') + giroH(ovo(41, 66, 4.200, 6, PR) + bola(42.500, 63.500, 1.500, '#fff') + ovo(34, 77, 4, 2.200, '#ffb3bd')) + ovo(50, 80, 4.500, 5.500, PR) + ovo(50, 82.500, 2.800, 2.500, '#ff6257') + giroH(p('M26 80C18 80 16 88 20 92 24 92 27 90 28 88Z', '#f5effa', PR)) + naipe(n, 50, 99, .6, verm(n) ? '#d6293a' : NT) + bone(49, 42, 1, verm(n) ? '#d6293a' : '#6b3fa0', PR, LAR); },
+    verso: () => p('M0 0H100V140H0Z', NT) + `<rect x="6" y="6" width="88" height="128" rx="5" fill="${PR}" stroke="${LAR}" stroke-width="1.600"/>` + bola(50, 70, 27, LAR) + bola(40, 60, 3.500, '#f08f1f') + bola(61, 84, 4.500, '#f08f1f') + bola(62, 56, 2.200, '#f08f1f') + morcego(50, 71, 1.350, PR) + giro(giroH(traco('M7 40Q18 38 22 30 32 26 38 7M7 26Q15 25 18 19 24 15 26 7M7 7L32 32M7 7L16 40M7 7L42 17', '#6a4688', 1.300)) + morcego(50, 24, .8, SANG) + morcego(24, 45, .5, OSSO, -14) + morcego(76, 45, .5, OSSO, 14)) });
+
+  // ---------- GATOS ----------
+  const CR = '#fff4e2', GT = '#3b2a3a', RO = '#e5484d', PE = '#ff9aa8';
+  const pata = (x, y, s, c, a = 0, m) => em(x, y, s, (m || p('M0 0C-6 0-10 6-9 10-8 14-3 12 0 12 3 12 8 14 9 10 10 6 6 0 0 0Z', c)) + [[-10.500, -1, -22], [-4, -7, -8], [4, -7, 8], [10.500, -1, 22]].map(([i, j, r]) => `<ellipse cx="${i}" cy="${j}" rx="3" ry="4.300" transform="rotate(${r} ${i} ${j})" fill="${c}"/>`).join(''), a);
+  novo('gatos', { nome: 'Gatos', papel: CR, borda: '#e2c9a2', letra: LETRA, tam: 17, cor: n => verm(n) ? RO : GT, fundo: v => POS[v] || v === 'A' ? giro(pata(82, 14, .5, '#f6dfbd', 20) + pata(90, 28, .4, '#f6dfbd', 8)) : '',
+    as: (n, c) => naipe(n, 50, 82, 2.500, c) + [[25, 56, -28], [41, 41, -9], [59, 41, 9], [75, 56, 28]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="7.600" ry="10.500" transform="rotate(${r} ${x} ${y})" fill="${c}"/>`).join(''),
+    fig(v, n, c) { const q = verm(n), pelo = v === 'K' ? (q ? ['#ffab4a', '#e07a1c', '#fff1dc'] : ['#aab2c3', '#6e7891', '#f3f5fa']) : v === 'Q' ? (q ? ['#f6c9a0', '#d98f5a', '#fff3e4'] : ['#f1e4d3', '#6b4b45', '#fff8ee']) : (q ? ['#c9764a', '#8f4622', '#ffe6d0'] : ['#4a4358', '#2c2638', '#d9d2e6']), l = GT, olho = v === 'K' ? '#8bd14f' : v === 'Q' ? '#58b9f0' : '#ffd23f';
+      let g = traco(v === 'J' ? 'M70 112C84 110 86 96 80 90' : 'M72 112C88 108 88 92 80 84', l, 9.500) + traco(v === 'J' ? 'M70 112C84 110 86 96 80 90' : 'M72 112C88 108 88 92 80 84', pelo[0], 6.500) + p('M26 118C24 98 34 88 50 88 66 88 76 98 74 118Z', pelo[0], l) + p('M38 118C37 104 42 96 50 96 58 96 63 104 62 118Z', pelo[2]);
+      g += giroH(p(v === 'Q' ? 'M26 62L25 33 46 47Z' : 'M25 64L26 34 46 48Z', v === 'Q' && !q ? pelo[1] : pelo[0], l) + p('M30 53L30.500 41 39 47.500Z', PE)) + ovo(50, 68, v === 'K' ? 29 : 26, v === 'K' ? 22.500 : 21.500, pelo[0], l);
+      if (v === 'K') g += traco('M50 47V55M43 48.500L45 55M57 48.500L55 55', pelo[1], 2.800) + giroH(traco('M23 66H30M24.500 73L31 71.500', pelo[1], 2.600));
+      if (v === 'Q') g += q ? giroH(p('M24.500 66C27 56 34 50 42 48.500 40 56 34 62 24.500 66Z', '#d98f5a')) : ovo(50, 71, 17, 15, '#8a625a'); if (v === 'J') g += p('M50 47C58 47 72 52 74 66 66 74 54 68 50 58Z', pelo[1]);
+      g += giroH(ovo(39, 66, 6, 6.800, olho, l, 1.400) + ovo(39.500, 66.500, v === 'J' ? 3.600 : 2, 5, l) + bola(37.700, 63.700, 1.500, '#fff') + (v === 'Q' ? traco('M33.500 62L29.500 59.500M35.500 59.500L33 55.800', l, 1.600) : v === 'K' ? traco('M32.500 60.500Q39 56.500 45 61.500', l, 2) : ''));
+      g += giroH(ovo(45.800, 78, 5.600, 4.600, pelo[2])) + p('M46.500 73.500H53.500L50 77.300Z', PE, l, 1.200) + traco('M50 77.500V79.500Q46 83.500 43 80.500M50 79.500Q54 83.500 57 80.500', l, 1.500) + giroH(traco('M31 75L17 72M31 78.500L18 81', l, 1.200));
+      g += p('M34 91Q50 99 66 91L67 96Q50 104 33 96Z', c, l, 1.300) + bola(50, 102, 7, '#ffd23f', l, 1.300) + naipe(n, 50, 102, .4, l);
+      return g + (v === 'K' ? coroa(50, 45, .9, '#ffd23f', l, RO) : v === 'Q' ? tiara(50, 50, .95, '#ffd23f', l, q ? RO : '#a06bd6') : bone(50, 50, .95, q ? '#3f7fd0' : '#e5484d', l, '#ffd23f')); },
+    verso: () => p('M0 0H100V140H0Z', CR) + `<rect x="6" y="6" width="88" height="128" rx="5" fill="#f2784b"/><rect x="9.500" y="9.500" width="81" height="121" rx="3" fill="none" stroke="${CR}" stroke-width="1.300"/>` + vezes(18, i => { const x = 21 + (i % 3) * 29, y = 22 + (i / 3 | 0) * 19; return Math.abs(x - 50) < 5 && Math.abs(y - 70) < 34 ? '' : pata(x, y, .6, '#ffc9a3', i % 2 ? 18 : -18); }) + p('M31 78L30 44 45 55Q50 53.500 55 55L70 44 69 78C70 90 60 97 50 97 40 97 30 90 31 78Z', GT, CR, 2) + giroH(ovo(41, 73, 5.200, 6, '#ffd23f') + ovo(41, 73, 1.600, 5, GT) + traco('M36 85L22 82M36 88L23 91', CR, 1.300)) + p('M47 81.500H53L50 85Z', PE) });
+
+  // ---------- FUNDO DO MAR ----------
+  const AG = '#dff5fa', AG2 = '#bfe6f0', MR = '#0f4a66', CO = '#e5503f', FD = '#0b3348';
+  const bolhas = giro([[80, 14, 4], [88, 24, 2.500], [84, 32, 1.700], [18, 48, 2.200], [13, 57, 1.400], [89, 56, 1.800]].map(([x, y, r]) => bola(x, y, r, 'none', '#9ad4e4', 1.300)).join(''));
+  const peixinho = (x, y, s, c, a = 0) => em(x, y, s, p('M-11 0C-6-8 5-8 10 0 5 8-6 8-11 0Z', c) + p('M8 0L17-7V7Z', c) + bola(-5, -1.500, 1.500, '#fff'), a);
+  novo('fundomar', { nome: 'Fundo do mar', papel: AG, borda: '#8cc6d6', letra: SLAB, cor: n => verm(n) ? CO : MR, fundo: () => bolhas,
+    as: (n, c) => p('M50 108C30 108 16 90 18 70 20 46 36 34 50 34 64 34 80 46 82 70 84 90 70 108 50 108Z', '#ffd9cf', FD, 2) + giroH(traco('M46 106C36 92 32 60 40 37M40 105C26 92 20 74 25 53', '#f0a797', 1.800)) + p('M36 107Q50 116 64 107L60 115H40Z', '#ffd9cf', FD, 2) + bola(50, 70, 21, '#fff', FD, 1.800) + traco('M37 62Q40 54 48 53', AG2, 2.600) + naipe(n, 50, 72, 1.100, c),
+    fig(v, n, c) { const q = verm(n);
+      if (v === 'K') { const m = q ? ['#ff8a70', '#d9523d'] : ['#8f86e0', '#5a4fb5'];
+        return giroH(p('M34 82C20 84 14 96 20 104 24 108 29 104 26 100 24 96 28 93 33 94 26 102 28 116 36 117 42 116 42 110 38 109 35 107 38 100 43 97 41 106 43 116 50 118V80Z', m[0], FD) + [[21, 97], [31, 106], [44, 107]].map(([x, y]) => bola(x, y, 1.600, m[1])).join('')) + p('M50 40C32 40 26 54 28 68 29 78 33 82 31 88 40 94 60 94 69 88 67 82 71 78 72 68 74 54 68 40 50 40Z', m[0], FD) + giroH(bola(33, 54, 2.400, m[1]) + bola(37, 48.500, 1.600, m[1]) + bola(41, 67, 6.500, '#fff', FD) + bola(42.500, 68, 3.200, FD) + bola(41.500, 66.500, 1.100, '#fff') + traco('M34 59L46 61', FD, 2.200)) + traco('M43 80Q50 85 57 80', FD, 2) + naipe(n, 50, 104, .55, q ? '#fff' : '#fff', `stroke="${FD}" stroke-width="2"`) + coroa(50, 41, .95, '#ffcb3d', FD, CO); }
+      if (v === 'Q') { const cb = q ? '#c2569b' : '#2aa39a';
+        return p('M50 33C28 33 22 52 24 72 25 88 18 96 22 108 32 112 38 104 40 96H60C62 104 68 112 78 108 82 96 75 88 76 72 78 52 72 33 50 33Z', cb, FD) + giroH(traco('M29 62C28 80 26 92 27 104M34 88C34 96 31 102 31 106', FD, 1.200)) + p('M44 84H56V96H44Z', '#a3673f', FD, 1.300) + p('M28 118C30 102 38 95 50 95 62 95 70 102 72 118Z', '#b97a50', FD) + p('M29 118C31 108 38 105 50 109 62 105 69 108 71 118Z', q ? '#ffcb3d' : '#ff9a5c', FD, 1.300) + [36, 44, 52, 60].map(x => traco(`M${x - 3} 114Q${x + 1} 118 ${x + 5} 114`, FD, 1)).join('') + p('M50 43C38 43 34 54 35 66 36 79 45 87 50 87 55 87 64 79 65 66 66 54 62 43 50 43Z', '#b97a50', FD) + p('M34 66C32 46 42 40 50 40 58 40 68 46 66 66 62 56 54 53 48 48 46 55 38 57 34 66Z', cb, FD, 1.200) + giroH(ovo(43, 67, 3, 3.600, FD) + bola(43.800, 65.800, 1, '#fff') + traco('M39.500 64.500L36.500 63', FD, 1.500) + ovo(40, 74, 3, 1.800, '#d97a5f')) + p('M46 78.500Q50 76 54 78.500 50 82.500 46 78.500Z', '#d13f3f') + traco('M36 96Q50 106 64 96', '#fff', 2.600).replace('/>', ' stroke-dasharray=".1 3.600"/>') + naipe(n, 50, 103.500, .36, c) + tiara(50, 42, .95, '#ffcb3d', FD, '#ff9ab0'); }
+      const m = q ? ['#5cc48a', '#22855a'] : ['#f07fae', '#b83f77'];
+      return p('M70 74L88 58Q84 74 88 92Z', m[1], FD) + p('M36 50Q48 34 66 50Z', m[1], FD) + p('M40 98Q50 112 60 98Z', m[1], FD) + p('M12 76C18 54 36 46 50 46 66 46 76 60 78 75 76 92 64 102 48 102 32 102 18 94 12 76Z', m[0], FD) + p('M16 86C24 96 34 101 48 102 62 101 72 93 77 81 64 90 34 94 16 86Z', q ? '#c9f0a8' : '#ffe3a3') + [[43, 57], [52, 60], [61, 58], [47, 67], [68, 66], [71, 75]].map(([x, y]) => traco(`M${x - 3.500} ${y}Q${x} ${y + 4.500} ${x + 3.500} ${y}`, m[1], 1.800)).join('') + bola(28, 69, 6.500, '#fff', FD) + bola(26.500, 70, 3.200, FD) + bola(25.500, 68.500, 1.100, '#fff') + traco('M14 80Q22 87 30 81', FD, 2) + p('M52 74Q62 68 62 80 58 86 51 82Z', m[1], FD, 1.300) + naipe(n, 56, 92, .45, '#fff', `stroke="${FD}" stroke-width="2"`) + bone(33, 52, .8, q ? '#d13f3f' : '#ffcb3d', FD, q ? '#ffcb3d' : '#d13f3f').replace('scale(0.8) rotate(0)', 'scale(-.8 .8) rotate(12)') + bola(10, 60, 2.600, 'none', '#6bb9cf') + bola(15, 50, 1.700, 'none', '#6bb9cf'); },
+    verso: () => p('M0 0H100V140H0Z', AG) + `<clipPath id="fm"><rect x="6" y="6" width="88" height="128" rx="5"/></clipPath><g clip-path="url(#fm)">${p('M0 0H100V140H0Z', '#0f6a8a')}${vezes(77, i => { const l = i / 7 | 0, x = (i % 7) * 16 + (l % 2) * 8 - 2, y = 134 - l * 12.500; return bola(x, y, 8.600, ['#0f6a8a', '#12789b', '#0c5a77'][(i + l) % 3], '#5cc0d6', 1.100) + bola(x, y, 4.200, 'none', '#5cc0d6', .9); })}</g>` + bola(50, 70, 25, FD, '#ffcb3d', 2) + peixinho(51, 62, 1.150, '#ff8a4d') + peixinho(46, 79, .9, '#ffcb3d', 0).replace('scale(0.9)', 'scale(-.9 .9)') + bola(33, 54, 1.800, 'none', '#5cc0d6', 1.200) + bola(36, 49.500, 1.200, 'none', '#5cc0d6', 1.200) + bola(66, 88, 1.800, 'none', '#5cc0d6', 1.200) });
+
+  // ---------- DRAGÕES ----------
+  const PG = '#f7ead0', VM = '#b0241c', JD = '#14614a', LN = '#2b1712', OR = '#e8ad35', OR2 = '#b97b14';
+  const chama = (x, y, s, a) => em(x, y, s, p('M0 0C-8-5-6-13-1-19-1-13 5-13 5-6 5-2 3 0 0 0Z', '#f07a24') + p('M0-1C-4-4-3-8 0-11 0-7 3-7 2.500-4 2-2 1-1 0-1Z', '#ffd45c'), a);
+  novo('dragoes', { nome: 'Dragões', papel: PG, borda: '#cfae72', letra: SLAB, cor: n => verm(n) ? VM : JD, fundo: () => `<rect x="2.500" y="2.500" width="95" height="135" rx="5" fill="none" stroke="${OR}" stroke-width="1.200"/>` + giro(traco('M96 24Q82 22 80 4M96 18Q87 16 86 4', OR, 1.200)),
+    as: (n, c) => vezes(12, i => { const a = i * 30, r = a * Math.PI / 180; return chama(f1(50 + 24 * Math.sin(r)), f1(70 - 24 * Math.cos(r)), i % 2 ? .75 : 1, a).replace(/translate\((.*?)\) scale\((.*?)\) rotate/, 'translate($1) scale($2) rotate'); }) + bola(50, 70, 24, PG, OR, 2.400) + naipe(n, 50, 71, 1.450, c),
+    fig(v, n, c) { const m = verm(n) ? ['#e2503a', '#a8261c', '#ffd9a0'] : ['#3fae80', '#176b4e', '#e2f0b4'];
+      const olho = (x, y, r) => ovo(x, y, r, r * .85, '#ffd45c', LN, 1.300) + ovo(x, y, r * .28, r * .75, LN);
+      if (v === 'J') return p('M20 92L28 84 35 92 43 84 50 92 57 84 65 92 72 84 80 92C80 110 68 119 50 119 32 119 20 110 20 92Z', '#fff7e6', LN) + bola(34, 105, 3, OR) + bola(66, 104, 3.600, OR) + naipe(n, 50, 105, .75, c) + p('M31 88C28 60 34 48 50 48 66 48 72 60 69 88L65 92 57 84 50 92 43 84 35 92Z', m[0], LN) + giroH(p('M33 60C24 56 18 60 16 66 22 65 24 69 24 73 28 70 31 71 33 72Z', m[1], LN) + p('M39 50L36 38 46 48Z', OR, LN) + bola(41, 65, 6.200, '#fff', LN) + bola(42, 66, 3.700, LN) + bola(40.800, 64, 1.400, '#fff')) + ovo(50, 77, 9.500, 6, m[2], LN, 1.300) + bola(47, 75, 1.100, LN) + bola(53, 75, 1.100, LN) + traco('M44.500 79.500Q50 82.500 55.500 79.500', LN, 1.400) + p('M47 80.800L48.300 84 49.600 81.300Z', '#fff', LN, .8) + p('M50 48L46 40 50 34 54 40Z', m[1], LN) + p('M28 47C30 36 40 31 50 32 45 38 34 40 28 47Z', '#fff7e6', LN).replace('M28 47C30 36 40 31 50 32 45 38 34 40 28 47Z', 'M36 40L42 30 50 34 58 30 64 40 57 37 50 41 43 37Z');
+      const q = v === 'Q';
+      let g = p('M32 118C28 104 34 92 40 86H60C66 92 72 104 68 118Z', m[1], LN) + p('M41 118C38 106 42 94 50 92 58 94 62 106 59 118Z', m[2], LN, 1.300) + traco('M42 101H58M40.500 108.500H59.500', LN, 1) + naipe(n, 50, 114, .4, c);
+      g += giroH(q ? p('M32 52C20 46 14 52 12 60 18 59 20 62 19 68 24 66 27 70 26 76 31 74 34 76 36 78Z', m[1], LN) + traco('M31 58L19 58M32 64L22 67M33 70L28 74', m[2], 1.200) : p('M34 46C24 42 20 32 24 20 28 30 36 32 42 42Z', OR, LN) + traco('M25 28L29 27M27 34L32 31', OR2, 1.300) + p('M31 58L16 54 24 64 15 68 26 71 20 79 34 76Z', m[1], LN));
+      g += p('M50 40C36 40 29 48 30 58 31 68 37 72 38 80 39 90 45 94 50 94 55 94 61 90 62 80 63 72 69 68 70 58 71 48 64 40 50 40Z', m[0], LN) + p('M50 42L46 50 50 62 54 50Z', m[1]) + giroH(olho(40, 61, 5) + traco(q ? 'M34 56.500Q40 52.500 46 58' : 'M33 54L46 58.500', LN, q ? 1.800 : 3) + (q ? traco('M35 57.500L31.500 54.500M37.500 55.500L35.500 51.800', LN, 1.500) : ''));
+      g += p('M40 80C40 74 44 72 50 72 56 72 60 74 60 80 60 88 55 92 50 92 45 92 40 88 40 80Z', m[2], LN, 1.300) + giroH(ovo(45.500, 77, 1.800, 1.300, LN)) + traco('M42 84Q50 88.500 58 84', LN, 1.700) + giroH(p('M43.500 84.800L45 89.500 46.800 86Z', '#fff', LN, .8)) + (q ? '' : giroH(traco('M41 80C30 80 28 90 20 88', OR2, 2)) + p('M45 92Q50 104 55 92Z', OR, LN, 1.300));
+      return g + (q ? tiara(50, 43, 1.050, OR, LN, '#e2503a') : coroa(50, 40, .8, OR, LN, verm(n) ? '#3fae80' : '#e2503a')); },
+    verso: () => p('M0 0H100V140H0Z', PG) + `<clipPath id="dr"><rect x="6" y="6" width="88" height="128" rx="5"/></clipPath><g clip-path="url(#dr)">${p('M0 0H100V140H0Z', '#7f1712')}${vezes(96, i => { const l = i / 8 | 0, x = (i % 8) * 14 + (l % 2) * 7 - 2, y = 136 - l * 11.500; return p(`M${x - 7} ${f1(y - 7)}H${x + 7}V${y}Q${x + 5} ${y + 7} ${x} ${y + 10} ${x - 5} ${y + 7} ${x - 7} ${y}Z`, (i + l) % 2 ? '#a3231a' : '#b93023', '#5c0f0b', 1); })}</g><rect x="6" y="6" width="88" height="128" rx="5" fill="none" stroke="${OR}" stroke-width="2"/>` + p('M14 70Q50 28 86 70 50 112 14 70Z', LN, OR, 2.600) + p('M22 70Q50 38 78 70 50 102 22 70Z', '#f0a024') + bola(50, 70, 16.500, '#ffd45c') + p('M50 50Q59 70 50 90 41 70 50 50Z', LN) + ovo(46, 61, 2.200, 3.400, '#fff') });
+})();
+
 // ===== ANFITRIÃO: conduz a partida (robôs, tempos, passagem de fase) =====
 // No treino roda sozinho; no online roda no aparelho de quem abriu a mesa (e muda de mãos se ele cair).
 const ESPERA_DUPLA = 10000;                              // robô esperando o pedido do parceiro
@@ -933,6 +1051,10 @@ class Anfitriao {
       case 'lugar': if (S.fase === 'lobby' && a.n >= 0 && a.n < 4 && !S.lugares[a.n]) { S.lugares[a.n] = S.lugares[l]; S.lugares[l] = null; ok = true; } break;
       case 'op': if (chefe && S.fase === 'lobby' && a.k in Motor.OPCOES) { S.op[a.k] = !!a.v; ok = true; } break;
       case 'comecar': if (chefe && (S.fase === 'lobby' || S.fase === 'fimPartida')) return this.comecar(), true; break;
+      case 'revanche':                                           // mesma mesa, duplas trocadas: em três revanches, cada um joga com todos
+        if (S.fase !== 'fimPartida') return false;
+        if (chefe) { const [a, b, c, d] = S.lugares; S.lugares = [a, d, b, c]; this.comecar(true); return true; }
+        if ((S.quer || []).includes(l)) return false; S.quer = [...(S.quer || []), l]; S.seq++; this.mudou(S); return true;
       case 'lobby': if (chefe && S.fase === 'fimPartida') { this.S = { ...Anfitriao.lobby(S.op), seq: S.seq, lugares: S.lugares.map(x => x && x.robo ? null : x) }; this.S.seq++; this.publicar(); return true; } break;
       case 'copas': ok = Motor.baterCopas(S, l); break;
       case 'corte': ok = Motor.cortarBaralho(S, l, a.pos); break;
@@ -1072,10 +1194,10 @@ class Anfitriao {
     });
   }
   cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
-  comecar() {
+  comecar(rev) {
     const L = this.S.lugares, fx = this.S.fx ? this.S.fx.id : 0, seq = this.S.seq;
     for (let i = 0; i < 4; i++) if (!L[i]) L[i] = { robo: true, nome: this.nomeRobo() };
-    const op = this.S.op; this.S = Motor.novaPartida(op); this.S.partida = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); this.S.lugares = L; this.S.seq = seq + 1; this.S.fx = { id: fx + 1, l: [{ k: 'inicio' }] };
+    const op = this.S.op; this.S = Motor.novaPartida(op); this.S.partida = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); if (rev) this.S.rev = this.S.partida; this.S.lugares = L; this.S.seq = seq + 1; this.S.fx = { id: fx + 1, l: [{ k: 'inicio' }] };
     this.publicar();
   }
   dirigir() {
@@ -1348,7 +1470,7 @@ class MesaOnline {
 }
 
 // ===== CONTA: login com o Google, moedas e compras =====
-// contas/UID  { moedas, dia, itens:{b_pixel:true}, jogo:{id,em,pago}, op, x, p }   quem confere os valores são as regras do banco
+// contas/UID  { moedas, dia, itens:{b_pixel:true}, jogo:{id,em,pago}, perfil, op, x, p }   quem confere os valores são as regras do banco
 const Conta = {
   d: null, user: null, pronta: false, dif: 0,
   get ligada() { const o = (window.BISCA_OPCOES || {}).conta; return !!Fire.cfg() && (o ?? Loja.d.conta === 1); },
@@ -1357,7 +1479,7 @@ const Conta = {
   get dados() { return this.d || this.guardada; },
   get moedas() { return this.dados ? this.dados.moedas : 0; },
   // o verso já vem com o baralho; comprado antes, avulso, ele é descontado do preço do baralho
-  tem(id) { const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
+  tem(id) { if (conquistaDe(id)) return Perfil.tem(id.slice(2)); const i = this.logado && this.dados?.itens || {}; return !this.ligada || !PRECOS[id] || !!(i[id] || (id[0] === 'v' && i['b_' + id.slice(2)])); },
   desconto(id) { return id[0] === 'b' && this.logado && this.dados?.itens?.['v_' + id.slice(2)] ? PRECOS['v_' + id.slice(2)] : 0; },
   custo(id) { return PRECOS[id] - this.desconto(id); },
   agora() { return Date.now() + this.dif; },
@@ -1383,13 +1505,13 @@ const Conta = {
     })().catch(e => { this.prep = null; throw e; });
   },
   trocou(u) {
-    this.parar?.(); this.parar = null; this.pronta = true; this.user = u && u.providerData?.some(p => p.providerId === 'google.com') ? u : null; this.d = null;
+    this.parar?.(); this.parar = null; this.entrei = null; this.pronta = true; this.user = u && u.providerData?.some(p => p.providerId === 'google.com') ? u : null; this.d = null;
     if (!this.user) { Loja.guardar('cofre', null); return this.aoMudar(); }
     const c = Loja.d.cofre; if (c && c.uid === u.uid) this.d = { ...c }; else Loja.guardar('cofre', null);
     if (!Loja.nome && u.displayName) Loja.guardar('nome', u.displayName.split(' ')[0].slice(0, 14));
     this.parar = Fire.D.onValue(this.r(), s => {
       const v = s.val(); if (!v) { if (!this.criando) { this.criando = true; this.fazer({ op: 'criar', moedas: MOEDAS.inicio, dia: Fire.D.serverTimestamp() }).then(ok => { this.criando = false; if (!ok) this.falha = true, this.aoMudar(); }); } return; }
-      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null }); this.receber(); this.aoMudar();
+      this.falha = false; this.d = v; Loja.guardar('cofre', { uid: u.uid, moedas: v.moedas, dia: v.dia, itens: v.itens || null, jogo: v.jogo || null, vit: v.vit || null, socorro: v.socorro || null, perfil: v.perfil || null }); if (this.entrei !== u.uid) { this.entrei = u.uid; Perfil.entrou(); } this.receber(); this.aoMudar();
     }, e => { console.warn('conta', e.message); this.falha = true; this.aoMudar(); });
     this.aoMudar();
   },
@@ -1406,7 +1528,7 @@ const Conta = {
   async sair() { Loja.guardar('cofre', null); await Fire.A.signOut(Fire.auth); },
   pegarDia() { return this.podeDia ? this.fazer({ op: 'dia', moedas: this.d.moedas + MOEDAS.dia, dia: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
   pedirSocorro() { return this.podeSocorro ? this.fazer({ op: 'socorro', moedas: this.d.moedas + MOEDAS.socorro, socorro: Fire.D.serverTimestamp() }) : Promise.resolve(false); },
-  comprar(id) { return this.d && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
+  comprar(id) { return this.d && PRECOS[id] && !this.tem(id) && this.d.moedas >= this.custo(id) ? this.fazer({ op: 'compra', x: id, moedas: this.d.moedas - this.custo(id), ['itens/' + id]: true }) : Promise.resolve(false); },
   podeApostar() { return !!this.d && this.d.moedas >= MOEDAS.entrada; },
   apostou(m) { return !!(m && m.v && m.v.partida && this.d?.jogo?.id === m.v.partida); },
   // paga a entrada quando a partida apostada começa e recebe o prêmio quando ela acaba
@@ -1435,6 +1557,57 @@ const Conta = {
   },
 };
 const ganho = pontosRivais => MOEDAS.premio - MOEDAS.porPonto * pontosRivais;
+
+// ===== PERFIL E CONQUISTAS =====
+// Os números ficam na conta (contas/UID/perfil). O que ainda não subiu espera na fila deste aparelho, e quem joga sem login leva a dele quando entrar.
+const CONQUISTAS = {      // chave = baralho que ela libera; k = número do perfil que conta
+  circuito: { nome: 'Deu choque', como: 'Dê um relé.', k: 'rele', meta: 1 },
+  gatos: { nome: 'Miau', como: 'Ganhe uma partida com cara de gato.', k: 'gato', meta: 1 },
+  espaco: { nome: 'Sete em órbita', como: 'Rode o sete.', k: 'rodou', meta: 1 },
+  assombrado: { nome: 'De capa', como: 'Dê 3 capotes.', k: 'capote', meta: 3 },
+  dragoes: { nome: 'Lenda da mesa', como: 'Ganhe 25 partidas.', k: 'v', meta: 25 },
+  fundomar: { nome: 'Lá do fundo', como: 'Dê um relé de fundo de copas.', k: 'copas', meta: 1 },
+};
+const conquistaDe = id => id[0] !== 'f' && CONQUISTAS[id.slice(2)] || null;
+const Perfil = {
+  SOMA: ['j', 'v', 'rele', 'fundo', 'copas', 'rodou', 'capote', 'gato'],
+  // junta dois pedaços de história, o mais antigo primeiro
+  soma(p, d) {
+    p = p || {}; if (!d) return p; const r = {}; for (const k of this.SOMA) r[k] = (p[k] || 0) + (d[k] || 0);
+    const so = d.j && d.seq === d.j; r.seq = d.j ? (so ? (p.seq || 0) + d.seq : d.seq || 0) : p.seq || 0; r.ini = (p.j || 0) === (p.seq || 0) ? (p.j || 0) + (d.ini || 0) : p.ini || 0;      // ini: vitórias antes da primeira derrota
+    r.melhor = Math.max(p.melhor || 0, d.melhor || 0, d.j ? (p.seq || 0) + (d.ini || 0) : 0, r.seq);
+    r.par = { ...p.par }; for (const k in d.par || {}) { const a = r.par[k] || { j: 0, v: 0 }, b = d.par[k]; r.par[k] = { n: b.n, j: a.j + b.j, v: a.v + b.v }; } return r;
+  },
+  quem() { return Conta.logado ? Conta.user?.uid || Conta.guardada?.uid || '_' : '_'; },
+  // fila: { b: novidades, a: o que está subindo, lote: etiqueta do que está subindo }
+  fila(q = this.quem()) { return (Loja.d.fila || {})[q] || {}; },
+  poe(q, f) { const t = { ...Loja.d.fila }; if (f && (f.a || f.b)) t[q] = f; else delete t[q]; Loja.guardar('fila', t); this.guardado = null; },
+  get dados() {
+    const c = Conta.dados, f = Loja.d.fila; if (this.guardado && this.deQue === c && this.filaDe === f) return this.guardado;
+    const q = this.fila(), base = c && c.perfil; this.deQue = c; this.filaDe = f;
+    return this.guardado = this.soma(this.soma(base ? this.soma(base, {}) : {}, q.a && base?.lote !== q.lote ? q.a : null), q.b);
+  },
+  feito(k) { return Math.min(CONQUISTAS[k].meta, this.dados[CONQUISTAS[k].k] || 0); },
+  tem(k) { return this.feito(k) >= CONQUISTAS[k].meta; },
+  // aconteceu algo com você; devolve as conquistas que isso liberou
+  anota(d) {
+    const antes = Object.keys(CONQUISTAS).filter(k => this.tem(k)), q = this.quem(), f = this.fila(q); this.poe(q, { ...f, b: this.soma(f.b, d) });
+    if (d.j) this.mandar(); return Object.keys(CONQUISTAS).filter(k => this.tem(k) && !antes.includes(k));
+  },
+  // as marcas de antes do perfil existir também contam
+  herdar() { const m = Loja.d.marcas; if (!m) return; if (m.j || m.rele) this.poe('_', { b: this.soma(m, this.fila('_').b) }); Loja.guardar('marcas', undefined); },
+  // entrou na conta: o que foi feito sem login vai junto
+  entrou() { const v = this.fila('_').b, q = this.quem(); if (q === '_') return; if (v) { const f = this.fila(q); this.poe(q, { ...f, b: this.soma(v, f.b) }); this.poe('_', null); } this.mandar(); },
+  async mandar() {
+    if (this.indo || !Conta.d || !Conta.user || navigator.onLine === false) return; const q = this.quem(), f = { ...this.fila(q) }, base = Conta.d.perfil;
+    if (f.a && base?.lote === f.lote) f.a = null;                                       // já tinha chegado
+    if (!f.a) { if (!f.b) return this.poe(q, f); f.a = f.b; f.b = null; f.lote = Math.random().toString(36).slice(2, 12); } this.poe(q, f);
+    const novo = { ...this.soma(base, f.a), lote: f.lote }; novo.par = Object.fromEntries(Object.entries(novo.par).sort((a, b) => b[1].v - a[1].v || b[1].j - a[1].j).slice(0, 60));
+    this.indo = true; const ok = await Conta.fazer({ op: 'perfil', perfil: novo }); this.indo = false;
+    if (ok) { this.poe(q, { ...this.fila(q), a: null }); if (this.fila(q).b) this.mandar(); }
+  },
+  parceiros() { return Object.values(this.dados.par || {}).sort((a, b) => b.v - a.v || a.j - b.j); },
+};
 
 // ===== SONS: tudo gerado na hora, sem arquivos =====
 const Som = (() => {
@@ -1762,7 +1935,7 @@ function aparencia() {
 
 // ----- pedaços reaproveitados -----
 const MOEDA = '<svg class="mo" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#ffc62e" stroke="#a86a00" stroke-width="1.6"/><circle cx="10" cy="10" r="6" fill="none" stroke="#a86a00" stroke-width="1.1"/><path d="M10 6.200L13 10 10 13.800 7 10Z" fill="#a86a00"/></svg>';
-const preco = id => Conta.tem(id) ? '' : `<em class="preco">${MOEDA}${Conta.custo(id)}</em>`;
+const preco = id => Conta.tem(id) ? '' : conquistaDe(id) ? '<em class="preco">Conquista</em>' : `<em class="preco">${MOEDA}${Conta.custo(id)}</em>`;
 const saldo = () => `<span class="saldo">${MOEDA}<b>${Conta.moedas}</b><span class="oculto"> moedas</span></span>`;
 // comprou ou trocou de conta: tira os preços do que já é seu e marca o que está em uso
 function marcarPosse() {
@@ -1776,9 +1949,9 @@ function miniaturas() {
   requestAnimationFrame(miniaturas);
 }
 new MutationObserver(() => { if (!miniaturas.on && document.querySelector('[data-m]')) { miniaturas.on = true; requestAnimationFrame(() => requestAnimationFrame(miniaturas)); } }).observe(document.documentElement, { childList: true, subtree: true });
-const porPreco = (o, q) => Object.entries(o).sort((a, b) => PRECOS[q + a[0]] - PRECOS[q + b[0]]);
+const porPreco = (o, q) => Object.entries(o).sort((a, b) => (PRECOS[q + a[0]] ?? 1e6) - (PRECOS[q + b[0]] ?? 1e6));
 const htmlEstilos = () => `<h3>Frente das cartas</h3><div class="estilos" role="group" aria-label="Frente das cartas">${porPreco(Baralhos.E, 'b_').map(([k, e]) => `<button class="est" data-a="estilo" data-k="${k}" data-item="b_${k}" aria-pressed="${k === Loja.estilo}"><span data-m="${k}"></span>${e.nome}${preco('b_' + k)}</button>`).join('')}</div>
-  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...porPreco(Baralhos.V, 'v_')].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === Loja.versoFixo}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
+  <h3>Verso das cartas</h3><div class="estilos" role="group" aria-label="Verso das cartas">${[['', { nome: 'Igual à frente' }], ...porPreco(Baralhos.V, 'v_').filter(([k]) => !CONQUISTAS[k] || Perfil.tem(k))].map(([k, e]) => `<button class="est so" data-a="verso" data-k="${k}"${k ? ` data-item="v_${k}"` : ''} aria-pressed="${k === Loja.versoFixo}"><span data-m="/${k}"></span>${e.nome}${k ? preco('v_' + k) : ''}</button>`).join('')}</div>`;
 const htmlAjustes = () => `
   <div class="desl"><label for="aBrilho">Luminosidade</label><input type="range" id="aBrilho" min="30" max="100" step="5" value="${Loja.brilho}"><output id="oBrilho">${Loja.brilho}%</output></div>
   <div class="desl"><label for="aVolume">Sons</label><input type="range" id="aVolume" min="0" max="100" step="5" value="${Loja.volume}"><output id="oVolume">${Loja.volume}%</output></div>
@@ -1794,6 +1967,14 @@ const JANELAS = {
   baixar: () => { const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1), dentro = /; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(u);
     const passos = dentro ? ['Abra este endereço no Chrome ou, no iPhone, no Safari.', 'Toque de novo em “Baixar app”.'] : ios ? ['No Safari, toque no botão Compartilhar.', 'Escolha “Adicionar à Tela de Início”.', 'Toque em “Adicionar”.'] : ['Abra o menu do navegador (os três pontinhos).', 'Toque em “Instalar app” ou “Adicionar à tela inicial”.', 'Confirme em “Instalar”.'];
     return `${topo('Baixar o app')}<p style="margin:12px 0">O jogo ganha um ícone na tela inicial, abre em tela cheia e funciona sem internet contra robôs.</p><ol class="passos">${passos.map(x => `<li>${x}</li>`).join('')}</ol>${dentro || ios ? '' : '<p class="nota" style="margin-top:12px">Já instalou? É só abrir pelo ícone da Bisca.</p>'}`; },
+  perfil: () => { const p = Perfil.dados, j = p.j || 0, v = p.v || 0, ps = Perfil.parceiros().filter(x => x.v), feitas = Object.keys(CONQUISTAS).filter(k => Perfil.tem(k)).length;
+    return `${topo('Perfil')}<div class="trio">${[[v, v === 1 ? 'vitória' : 'vitórias'], [j, j === 1 ? 'partida' : 'partidas'], [p.melhor || 0, 'seguidas, no recorde']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')}</div>
+    <h3>Parceiro com quem você mais ganha</h3>${ps.length ? `<ol class="pars">${ps.slice(0, 3).map(x => `<li><b>${esc(x.n)}</b><span>ganhou ${x.v} de ${x.j}</span></li>`).join('')}</ol>` : '<p class="nota">Aparece aqui depois da sua primeira vitória.</p>'}
+    <h3>Seus lances</h3>${[['rele', 'Relés'], ['fundo', 'Relés de fundo'], ['copas', 'Relés de fundo de copas'], ['rodou', 'Setes rodados'], ['capote', 'Capotes da sua dupla'], ['gato', 'Caras de gato']].map(([k, t]) => `<p class="conta"><span>${t}</span><b>${p[k] || 0}</b></p>`).join('')}
+    <h3>Conquistas: ${feitas} de ${Object.keys(CONQUISTAS).length}</h3><p class="nota">Cada uma dá um baralho que não se compra. Contra robôs também vale.</p>
+    <div class="conqs">${Object.entries(CONQUISTAS).map(([k, c]) => { const t = Perfil.tem(k), n = Perfil.feito(k); return `<button data-a="conq" data-k="${k}" class="${t ? 'feita' : ''}"><span data-m="${k}"></span><span><b>${c.nome}</b><small>${c.como}</small>${t ? `<em>Baralho ${Baralhos.E[k].nome} liberado</em>` : c.meta > 1 ? `<i class="barra" style="--p:${n / c.meta}"></i><small>${n} de ${c.meta}</small>` : ''}</span></button>`; }).join('')}</div>${Conta.ligada && !Conta.logado ? '<p class="nota" style="margin-top:12px">Sem login, isso fica só neste aparelho. Quando você entrar com o Google, vai para a sua conta.</p>' : ''}`; },
+  conquista: () => { const k = naLoja.slice(2), c = CONQUISTAS[k], t = Perfil.tem(k);
+    return `${topo(`Baralho ${Baralhos.E[k].nome}`)}<div class="vitrine">${['Kc', 'Qe', 'Jo'].map(x => carta(x, k)).join('') + carta(null, k)}</div><p><b>Conquista: ${c.nome}</b></p><p style="margin:4px 0 14px">${c.como}${c.meta > 1 && !t ? ` Você já tem ${Perfil.feito(k)}.` : ''}</p>${t ? `<button class="b" data-a="usarconq" data-k="${k}" style="width:100%">Usar este baralho</button>` : '<p class="nota">Este baralho não se compra. O verso vem junto.</p>'}`; },
   comprar: () => { const id = naLoja, k = id.slice(2), custo = Conta.custo(id), desc = Conta.desconto(id), falta = custo - Conta.moedas, c = FUNDOS[k], junto = id[0] === 'v' && Baralhos.E[k];
     return `${topo(nomeItem(id))}<div class="vitrine">${id[0] === 'b' ? ['Kc', 'Qe', 'Jo'].map(x => carta(x, k)).join('') + carta(null, k) : id[0] === 'v' ? carta(null, k) : `<i style="--h:${c[1]};--c:${c[2]};--l:${c[3]};--s:${c[4] ? -1 : 1}"></i>`}</div>${id[0] === 'b' ? `<p class="nota">${desc ? 'Você já tem o verso: ele foi descontado do preço.' : 'O verso vem junto.'}</p>` : junto ? `<p class="nota">Este é só o verso. Ele já vem no baralho ${Baralhos.E[k].nome}, por ${PRECOS['b_' + k]}. Se comprar o verso antes, o valor dele é descontado do baralho.</p>` : ''}
     ${Conta.logado ? `${desc ? `<p class="conta"><span>Baralho</span>${MOEDA}<b>${PRECOS[id]}</b></p><p class="conta"><span>Verso que você já tem</span><b>−${desc}</b></p>` : ''}<p class="conta"><span>Preço</span>${MOEDA}<b>${custo}</b></p><p class="conta"><span>Você tem</span>${MOEDA}<b>${Conta.moedas}</b></p><div class="pilha">${falta > 0 ? `<button class="b" disabled>Faltam ${falta} moedas</button><p class="nota">Pegue as ${MOEDAS.dia} moedas do dia ou ganhe partidas.</p>` : '<button class="b" data-a="pagar">Comprar e usar</button>'}</div>` : `<p style="margin:12px 0">Custa ${PRECOS[id]} moedas. Só quem entra com o Google junta moedas.</p><button class="b" data-a="login" style="width:100%">Entrar com o Google</button>`}`; },
@@ -1841,8 +2022,8 @@ function desenharInicio(erro) {
     ${conf ? `<div class="dupla"><input class="campo" id="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Código da mesa" placeholder="Código da mesa" value="${esc((url || volta || '').toUpperCase().slice(0, 4))}"><button class="b${url ? '' : ' s'}" data-a="entrar">Entrar</button></div>
     <button class="b${url ? ' s' : ''}" data-a="criar">Abrir uma mesa</button>` : ''}
     <button class="b${conf ? ' s' : ''}" data-a="treino">Jogar contra robôs</button>
-    <button class="b s" data-a="visual">Personalizar</button>
-    ${Fire.cfg() ? '' : '<p class="nota">O modo online aparece aqui quando o Firebase estiver configurado.</p>'}${htmlMarcas()}${erro ? `<p role="alert"><b>${esc(erro)}</b></p>` : ''}`;
+    <div class="meia"><button class="b s" data-a="visual">Personalizar</button><button class="b s" data-a="perfil">Perfil</button></div>
+    ${Fire.cfg() ? '' : '<p class="nota">O modo online aparece aqui quando o Firebase estiver configurado.</p>'}${erro ? `<p role="alert"><b>${esc(erro)}</b></p>` : ''}`;
 }
 function pegarNome() { const n = $('nome').value.trim().slice(0, 14); if (!n) { aviso('Escreva seu nome primeiro.'); $('nome').focus(); return null; } Loja.guardar('nome', n); return n; }
 const ERROS = { semconta: 'Entre com o Google para jogar online.', fechada: 'Essa mesa fechou: ficou um minuto sem ninguém.', naoexiste: 'Essa mesa não existe. Confira o código.', tempo: 'O servidor não respondeu. Confira a internet e tente de novo.' };
@@ -1998,12 +2179,8 @@ function musicaDaVez() {
 }
 setInterval(() => Musica.toca(musicaDaVez()), 250);
 document.addEventListener('visibilitychange', () => { if (document.hidden) Musica.toca(null); });
-// marcas pessoais, guardadas só neste aparelho
-function marcar(o) { const m = { j: 0, v: 0, seq: 0, melhor: 0, rele: 0, gato: 0, ...Loja.d.marcas }; for (const k in o) m[k] += o[k]; if (o.j) { m.seq = o.v ? m.seq + 1 : 0; m.melhor = Math.max(m.melhor, m.seq); } Loja.guardar('marcas', m); }
-function htmlMarcas() {
-  const m = Loja.d.marcas; if (!m || !m.j) return ''; const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-  return `<p class="nota marcas">${[`${pl(m.v, 'vitória', 'vitórias')} em ${pl(m.j, 'partida', 'partidas')}`, m.seq > 1 ? `${m.seq} seguidas agora` : m.melhor > 1 ? `melhor sequência: ${m.melhor}` : '', m.rele ? pl(m.rele, 'relé', 'relés') : '', m.gato ? pl(m.gato, 'cara de gato', 'caras de gato') : ''].filter(Boolean).join(' · ')}</p>`;
-}
+// o que conta para o perfil; se liberou um baralho, avisa na hora e mostra de novo no resultado
+function anotar(d) { for (const k of Perfil.anota(d)) { (G2.ganhas ||= []).push(k); setTimeout(() => { Som.toca('moeda'); aviso(`Conquista: ${CONQUISTAS[k].nome}! Você ganhou o baralho ${Baralhos.E[k].nome}.`); }, 900); } }
 // relógio da vez: barra no nome de quem joga e contagem para mim
 function tiquetaque() {
   const v = mesa && mesa.v; if (!v || !v.fim || $('jogo').hidden || (mesa.solo && mesa.h.pausado)) return;
@@ -2037,7 +2214,9 @@ function desenharResultado(v, nos) {
     ${fim && v.acordo ? `<p>${esc(nomeDe(v.acordo.l))} pediu para terminar agora.${v.acordo.por === 'cortes' ? ` No desempate, cortes na mão: ${v.acordo.cortes[nos]} a ${v.acordo.cortes[1 - nos]}.` : v.acordo.por === 'pedido' ? ' Empate em tudo: perde a dupla de quem pediu.' : ''}</p>` : v.extras.length ? `<ul class="ganhos">${v.extras.map(e => `<li class="d${e.d === nos ? 0 : 1}"><span>${e.motivo}</span><b>+${e.n} ${e.d === nos ? 'nós' : 'eles'}</b></li>`).join('')}</ul>` : '<p>60 a 60: o próximo ponto vale mais 1.</p>'}
     ${fim && v.op.aposta && Conta.ligada ? `<p class="aposta">${!Conta.apostou(mesa) ? 'Você não pagou a entrada desta partida.' : ganhou ? `${MOEDA}<b>+${ganho(v.placar[1 - v.campeao])}</b> moedas para você` : `A entrada de ${MOEDAS.entrada} moedas ficou na mesa.`}</p>` : ''}
     ${fim && !v.op.aposta && ganhou && Conta.ligada && Loja.d.normal?.id === v.partida ? `<p class="aposta">${Loja.d.normal.n < 0 ? 'Sem internet: esta vitória não rendeu moedas.' : Loja.d.normal.n ? `${MOEDA}<b>+${MOEDAS.normal}</b> moedas (${Loja.d.normal.n} de ${MOEDAS.normais} hoje)` : 'Você já ganhou as moedas de hoje no modo normal.'}</p>` : ''}
-    ${fim ? (mesa.chefe ? '<button class="b" data-a="comecar">Jogar de novo' + (v.op.aposta ? ` (entrada ${MOEDAS.entrada})` : '') + '</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<p class="nota">Quem conduz a mesa pode começar outra.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.chefe ? `<button class="b" data-a="seguir">Próximo ponto</button>${mesa.solo ? '' : '<p class="nota">Ou espere: ele começa sozinho já já.</p>'}` : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
+    ${fim ? (G2.ganhas || []).map(k => `<div class="ganhou"><span data-m="${k}"></span><div><b>${CONQUISTAS[k].nome}</b><small>Você ganhou o baralho ${Baralhos.E[k].nome}</small><button class="b s" data-a="usarconq" data-k="${k}"${Loja.estilo === k ? ' disabled>Em uso' : '>Usar'}</button></div></div>`).join('') : ''}
+    ${fim && querem(v).length ? `<p><b>${querem(v).map(esc).join(' e ')}</b> ${querem(v).length > 1 ? 'pediram' : 'pediu'} revanche.</p>` : ''}
+    ${fim ? (mesa.chefe ? '<button class="b" data-a="revanche">Revanche, trocando as duplas</button><button class="b s" data-a="comecar">Jogar de novo' + (v.op.aposta ? ` (entrada ${MOEDAS.entrada})` : '') + '</button><button class="b s" data-a="lobby">Voltar para o lobby</button>' : '<button class="b" data-a="revanche"' + ((v.quer || []).includes(meuLugar()) ? ' disabled' : '') + '>Pedir revanche, trocando as duplas</button><p class="nota">Quem conduz a mesa começa a próxima.</p><button class="b s" data-a="sairja">Sair da mesa</button>') : mesa.chefe ? `<button class="b" data-a="seguir">Próximo ponto</button>${mesa.solo ? '' : '<p class="nota">Ou espere: ele começa sozinho já já.</p>'}` : '<p class="nota">O próximo ponto começa já já.</p>'}</div>`;
 }
 function tocarEfeitos(v) {
   if (!v.fx || v.fx.id === fxVisto) return; const pular = fxVisto === -1; fxVisto = v.fx.id; if (pular) return;
@@ -2050,8 +2229,10 @@ function tocarEfeitos(v) {
     if (f.k === 'gato') t.sub = dd === nos ? '4 a 0 para nós' : '4 a 0 para eles';
     if (f.k === 'tempo') { Som.toca('tempo'); aviso(f.l === meuLugar() ? 'Seu tempo acabou: caiu uma carta aleatória.' : `Acabou o tempo de ${quem}.`); continue; }
     if (f.k === 'troca') { Som.toca('recolhe'); aviso(`${quem} trocou o 2 ${pelaCarta(f.c || v.trocou.c)}.`); continue; }
-    if (/^rele/.test(f.k) && f.l === meuLugar()) marcar({ rele: 1 });
-    if (/^campeao$|^gato$|Gato$/.test(f.k)) { t.ganhou = v.campeao === nos; marcar({ j: 1, v: t.ganhou ? 1 : 0, gato: t.ganhou && v.gato ? 1 : 0 }); }
+    if (/^rele/.test(f.k) && f.l === meuLugar()) anotar({ rele: 1, fundo: /Fundo/.test(f.k) ? 1 : 0, copas: /FundoCopas/.test(f.k) ? 1 : 0 });
+    if (f.k === 'rodou' && f.l === meuLugar()) anotar({ rodou: 1 }); if (f.k === 'capote' && dd === nos) anotar({ capote: 1 });
+    if (/^campeao$|^gato$|Gato$/.test(f.k)) { t.ganhou = v.campeao === nos; 
+      const g = t.ganhou ? 1 : 0, x = v.lugares[(meuLugar() + 2) % 4]; anotar({ j: 1, v: g, seq: g, ini: g, melhor: g, gato: g && v.gato ? 1 : 0, par: { [x.robo ? 'robo_' + x.nome : x.uid]: { n: x.nome.slice(0, 14) + (x.robo ? ' (robô)' : ''), j: 1, v: g } } }); }
     if (f.k === 'cartas') { G2.emb = [-1, 0]; if (Math.max(...v.placar) === 3) Efeitos.toca('decisivo', { sub: v.placar[0] === v.placar[1] ? '3 a 3' : v.placar[nos] === 3 ? 'Falta 1 para nós' : 'Falta 1 para eles' }); }
     if (f.k === 'recolhe') {
       const ganho = v.ultima.cartas.reduce((s, j) => s + Motor.pts(j.c), 0), q = rel(f.l), cl = dd === nos ? 'd0' : 'd1';
@@ -2059,6 +2240,7 @@ function tocarEfeitos(v) {
       const e = G2.emb || (G2.emb = [-1, 0]); if (e[0] === dd) e[1]++; else G2.emb = [dd, 1];
       if ([4, 6, 8].includes(G2.emb[1])) Efeitos.toca('embalo', { n: G2.emb[1], sub: dd === nos ? 'Rodadas nossas' : 'Rodadas deles' });
     }
+    if (f.k === 'inicio') { G2.ganhas = []; if (v.rev === v.partida) aviso(`Duplas trocadas: agora você joga com ${nomeDe((meuLugar() + 2) % 4)}.`); }
     if (f.k === 'inicio') { Som.toca(f.k === 'inicio' ? 'embaralha' : 'cartas'); continue; }
     if (['fimMao', 'recolhe', 'carta', 'cartas'].includes(f.k)) Som.toca(f.k); else { if (/^cortar|^encart|^rele/.test(f.k)) Efeitos.toca('espera'); Efeitos.toca(f.k, t); }
   }
@@ -2183,7 +2365,8 @@ async function telaCheia() {
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.bTela').forEach(b => b.textContent = txTela()));
 const desenharCapa = () => { $('capa').innerHTML = ['Kp', '7c', 'Ac', 'Qe'].map(c => carta(c)).join('') + '<h1>Bisca</h1>'; };
 // item que ainda não é seu abre a compra, e fechar volta para onde você estava
-const naoTem = b => { const id = b.dataset.item; if (!id || Conta.tem(id)) return false; naLoja = id; abrir('comprar', janela && janela !== 'comprar' ? janela : ''); return true; };
+const naoTem = b => { const id = b.dataset.item; if (!id || Conta.tem(id)) return false; naLoja = id; abrir(conquistaDe(id) ? 'conquista' : 'comprar', janela && janela !== 'comprar' ? janela : ''); return true; };
+const querem = v => (v.quer || []).filter(l => v.lugares[l] && !v.lugares[l].robo).map(nomeDe);
 Conta.aoMudar = () => {
   aparencia(); marcarPosse(); if (janela === 'comprar' && !$('janela').querySelector('button:disabled[data-a=pagar]')) abrir('comprar', $('janela').dataset.de);
   if (mesa) { if (mesa.v) { atualizar(); mesa.conferirMoedas?.(); } }
@@ -2203,14 +2386,17 @@ const ACOES = {
   async socorro(b) { b.disabled = true; if (await Conta.pedirSocorro()) { Som.toca('moeda'); aviso(`+${MOEDAS.socorro} moedas de socorro. Boa sorte!`); } else { aviso('Não deu para pegar as moedas agora.'); if (b.isConnected) b.disabled = false; } },
   async pagar(b) { const id = naLoja; b.disabled = true; b.textContent = 'Comprando...'; const ok = await Conta.comprar(id); if (!ok) { aviso('A compra não passou. Suas moedas continuam com você.'); if (janela === 'comprar') abrir('comprar', $('janela').dataset.de); return; }
     Loja.guardar({ b: 'estilo', v: 'verso', f: 'fundo' }[id[0]], id.slice(2)); if (id[0] === 'b') Loja.guardar('verso', ''); Som.toca('moeda'); aviso(`Comprado: ${nomeItem(id)}.`); aparencia(); marcarPosse(); if (janela === 'comprar') fechar(); if (!mesa) desenharCapa(); else if (mesa.v.fase !== 'lobby') desenharJogo(); },
+  perfil: () => abrir('perfil'), conq(b) { naLoja = 'b_' + b.dataset.k; abrir('conquista', janela || ''); },
+  usarconq(b) { const k = b.dataset.k; if (!Perfil.tem(k)) return; Loja.guardar('estilo', k); Loja.guardar('verso', ''); Som.toca('carta'); aviso(`Usando o baralho ${Baralhos.E[k].nome}.`); marcarPosse(); if (janela === 'conquista') fechar(); else { b.disabled = true; b.textContent = 'Em uso'; } if (!mesa) desenharCapa(); else if (mesa.v.fase !== 'lobby') desenharJogo(); },
+  revanche() { if (mesa.chefe) return ACOES.comecar(null, 'revanche'); if (mesa.enviar({ t: 'revanche' })) aviso('Pedido de revanche enviado.'); },
   modo(b) { const q = b.dataset.k === '1'; if (q && semNet()) return aviso('Sem internet, só dá para jogar o modo normal.'); if (q && !Conta.logado) return aviso('Entre com o Google para jogar apostado.'); mesa.enviar({ t: 'op', k: 'aposta', v: q }); },
-  comecar() {
+  comecar(b, t = 'comecar') {
     const v = mesa.v; if (v.op.aposta && Conta.ligada) {
       if (semNet()) return aviso('Sem internet, só dá para jogar o modo normal.');
       const sem = v.lugares.filter(x => x && !x.robo && (x.uid === mesa.uid ? !Conta.podeApostar() : !mesa.jog[x.uid]?.tem)).map(x => x.uid === mesa.uid ? 'você' : x.nome);
       if (sem.length) return aviso(`Sem moedas para a entrada: ${sem.join(', ')}. Troque para o modo normal ou espere.`);
     }
-    mesa.enviar({ t: 'comecar' });
+    mesa.enviar({ t });
   },
   acabar: () => abrir('acabar', 'pausa'), acabarja() { const outros = mesa.v.lugares.some(x => x && !x.robo && x.uid !== mesa.uid); $('janela').dataset.de = ''; fechar(); mesa.enviar({ t: 'acabar' }); if (outros) aviso('Pedido enviado. Esperando a resposta dos outros.'); },
   acabarSim() { $('pedido').hidden = true; mesa.enviar({ t: 'acabarOk', v: true }); }, acabarNao() { $('pedido').hidden = true; mesa.enviar({ t: 'acabarOk', v: false }); },
@@ -2257,9 +2443,9 @@ $('janela').addEventListener('click', ev => { if (ev.target === $('janela')) fec
 addEventListener('resize', () => { if (mesa && mesa.v && mesa.v.fase !== 'lobby') desenharJogo(); });
 let trava; const acordada = async () => { try { if (mesa && !document.hidden && navigator.wakeLock) trava = await navigator.wakeLock.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', acordada); document.addEventListener('visibilitychange', () => { if (document.hidden && mesa && mesa.solo && !janela && !$('jogo').hidden) abrir('pausa'); }); document.addEventListener('click', () => { if (!trava || trava.released) acordada(); });
-aparencia(); desenharInicio(); Conta.verificar();
+Perfil.herdar(); aparencia(); desenharInicio(); Conta.verificar();
 // a internet voltou: termina de ligar a conta e recebe o que ficou pendente
-addEventListener('online', () => { if (Conta.pronta) Conta.receber(); else Conta.verificar(); });
+addEventListener('online', () => { if (Conta.pronta) { Conta.receber(); Perfil.mandar(); } else Conta.verificar(); });
 
 </script>
 </body>

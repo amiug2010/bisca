@@ -14,6 +14,8 @@ const ramos = [
   `(data.exists() && ${op('premio')} && ${o('jogo/pago')} === false && ${n('jogo/pago')} === true && ${n('jogo/id')} === ${o('jogo/id')} && ${n('jogo/em')} === ${o('jogo/em')} && now >= ${o('jogo/em')} + ${M.espera} && (${[0, 1, 2, 3].map(p => `${n('p')} === ${p}`).join(' || ')}) && ${n('moedas')} === ${o('moedas')} + ${M.premio} - ${n('p')} * ${M.porPonto} && ${mesmoDia} && ${mesmaVitoria} && ${mesmoSocorro})`,
   // vitória no modo normal: poucas por dia
   `(data.exists() && ${op('normal')} && ${n('moedas')} === ${o('moedas')} + ${M.normal} && ${n('vit/em')} === now && ${n('vit/n')} <= ${M.normais} && ${n('vit/n')} === (data.child('vit').exists() && ${dia('now')} === ${dia(o('vit/em'))} ? ${o('vit/n')} + 1 : 1) && ${mesmoDia} && ${mesmoJogo} && ${mesmoSocorro})`,
+  // perfil: só os números dele mudam, e o total de partidas não anda para trás
+  `(data.exists() && ${op('perfil')} && newData.child('perfil/j').isNumber() && (!data.child('perfil').exists() || ${n('perfil/j')} >= ${o('perfil/j')}) && ${n('moedas')} === ${o('moedas')} && ${mesmoDia} && ${mesmoJogo} && ${mesmaVitoria} && ${mesmoSocorro})`,
   // socorro: só para quem não consegue pagar a entrada, uma vez por dia
   `(data.exists() && ${op('socorro')} && ${o('moedas')} < ${M.entrada} && ${n('moedas')} === ${o('moedas')} + ${M.socorro} && ${n('socorro')} === now && (!data.child('socorro').exists() || ${dia('now')} > ${dia(o('socorro'))}) && ${mesmoDia} && ${mesmoJogo} && ${mesmaVitoria})`,
 ];
@@ -24,6 +26,8 @@ R.rules.contas = { $uid: {
   moedas: num, dia: num, p: num, socorro: num, vit: { em: num, n: num, $outro: fechado }, op: txt, x: txt,
   jogo: { id: txt, em: num, pago: { '.validate': 'newData.isBoolean()' }, $outro: fechado },
   itens: { $item: { '.validate': "newData.val() === true && (data.exists() || (newData.parent().parent().child('op').val() === 'compra' && newData.parent().parent().child('x').val() === $item))" } },
+  perfil: { ...Object.fromEntries(['j', 'v', 'seq', 'ini', 'melhor', 'rele', 'fundo', 'copas', 'rodou', 'capote', 'gato'].map(k => [k, { '.validate': 'newData.isNumber() && newData.val() >= 0' }])), lote: txt,
+    par: { $p: { n: txt, j: num, v: num, $outro: fechado } }, $outro: fechado },
   $outro: fechado,
 } };
 const j = R.rules.mesas.$mesa.jogadores.$uid, { $outro, ...resto } = j; R.rules.mesas.$mesa.jogadores.$uid = { ...resto, tem: { '.validate': 'newData.isBoolean()' }, $outro };

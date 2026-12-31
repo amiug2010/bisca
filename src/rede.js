@@ -103,6 +103,10 @@ class Anfitriao {
       case 'lugar': if (S.fase === 'lobby' && a.n >= 0 && a.n < 4 && !S.lugares[a.n]) { S.lugares[a.n] = S.lugares[l]; S.lugares[l] = null; ok = true; } break;
       case 'op': if (chefe && S.fase === 'lobby' && a.k in Motor.OPCOES) { S.op[a.k] = !!a.v; ok = true; } break;
       case 'comecar': if (chefe && (S.fase === 'lobby' || S.fase === 'fimPartida')) return this.comecar(), true; break;
+      case 'revanche':                                           // mesma mesa, duplas trocadas: em três revanches, cada um joga com todos
+        if (S.fase !== 'fimPartida') return false;
+        if (chefe) { const [a, b, c, d] = S.lugares; S.lugares = [a, d, b, c]; this.comecar(true); return true; }
+        if ((S.quer || []).includes(l)) return false; S.quer = [...(S.quer || []), l]; S.seq++; this.mudou(S); return true;
       case 'lobby': if (chefe && S.fase === 'fimPartida') { this.S = { ...Anfitriao.lobby(S.op), seq: S.seq, lugares: S.lugares.map(x => x && x.robo ? null : x) }; this.S.seq++; this.publicar(); return true; } break;
       case 'copas': ok = Motor.baterCopas(S, l); break;
       case 'corte': ok = Motor.cortarBaralho(S, l, a.pos); break;
@@ -242,10 +246,10 @@ class Anfitriao {
     });
   }
   cairCarta(l) { const ok = Motor.permitidas(this.S, l); if (Motor.jogar(this.S, l, ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length])) this.S.fx.l.unshift({ k: 'tempo', l }); }
-  comecar() {
+  comecar(rev) {
     const L = this.S.lugares, fx = this.S.fx ? this.S.fx.id : 0, seq = this.S.seq;
     for (let i = 0; i < 4; i++) if (!L[i]) L[i] = { robo: true, nome: this.nomeRobo() };
-    const op = this.S.op; this.S = Motor.novaPartida(op); this.S.partida = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); this.S.lugares = L; this.S.seq = seq + 1; this.S.fx = { id: fx + 1, l: [{ k: 'inicio' }] };
+    const op = this.S.op; this.S = Motor.novaPartida(op); this.S.partida = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); if (rev) this.S.rev = this.S.partida; this.S.lugares = L; this.S.seq = seq + 1; this.S.fx = { id: fx + 1, l: [{ k: 'inicio' }] };
     this.publicar();
   }
   dirigir() {
